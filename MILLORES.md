@@ -25,6 +25,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 12 | Agrupació automàtica: es trien de cop moltes fotos i una sola lectura diu quines pàgines són del mateix document (mateix número de factura o rebut, pàgines que es continuen) | Fet | Cada foto és una despesa; diverses pàgines s'afegeixen a mà dins la despesa | pendent |
 | 13 | Unir sols el rebut i el comprovant de targeta del mateix dia i import, i les pàgines d'una factura llegides per separat | Fet, sense confirmació | Ho proposa amb «Uneix-los» i s'ha d'acceptar | pendent |
 | 14 | Comprovació de la lectura: torna a llegir les fotos i els PDF d'una còpia i compara el resultat amb les dades que la còpia portava (què quadra dins de cada document i quins camps canvien), sense desar res | Fet (a Grups) | No hi és | pendent |
+| 15 | Dos grups amb el mateix nom són un de sol: en importar una còpia, les despeses van al grup que ja té aquell nom, i els grups repetits que ja hi hagi s'uneixen sols | Fet | Comprovar (allà les despeses van per projecte) | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 

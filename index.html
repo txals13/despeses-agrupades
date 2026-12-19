@@ -259,9 +259,24 @@ function rHead(){const s=$('#gSel'),l=[...grups].sort((a,b)=>(!!a.tancat-!!b.tan
   s.innerHTML=(l.length?'':'<option value="">Cap grup encara</option>')+l.map(g=>`<option value="${esc(g.id)}"${g.id===cur?' selected':''}>${esc(g.nom)}${g.tancat?' (tancat)':''}</option>`).join('')+'<option value="+">＋ Nou grup…</option>';
   if(!l.length)s.value=''}
 $('#gSel').onchange=e=>{if(e.target.value==='+'){rHead();location.hash='grups';setTimeout(()=>$('#gNom').focus(),50)}else if(e.target.value)setCur(e.target.value)};
+/* Dos grups amb el mateix nom són el mateix grup: les despeses i el que espera a la cua passen al més antic i l'altre
+   s'esborra. Passa en importar una còpia feta en un altre aparell (allà el grup té un altre id) o en canviar un nom. */
+const gKey=s=>String(s??'').trim().toLowerCase();
+let joining=false;
+async function joinGroups(){if(joining||!db)return;joining=true;
+  try{const by={};for(const g of[...grups].sort((a,b)=>String(a.creat).localeCompare(String(b.creat))))(by[gKey(g.nom)]||=[]).push(g);
+    for(const[keep,...rest]of Object.values(by))for(const g of rest){
+      for(const d of docs.filter(x=>x.grup===g.id))await db.doc('docs/'+d.id).update({grup:keep.id});
+      for(const it of queue)if(it.grup===g.id){it.grup=keep.id;qPut(it)}
+      if(draft?.grup===g.id)draft.grup=keep.id;
+      if(cur===g.id){cur=keep.id;LS.set('dg_cur',cur)}
+      if(keep.tancat&&!g.tancat){keep.tancat=false;await db.doc('grups/'+keep.id).update({tancat:false})}
+      await db.doc('grups/'+g.id).delete();toast(`Hi havia dos grups «${keep.nom.trim()}»: ara són un de sol`)}}
+  catch(e){}
+  joining=false}
 async function newGroup(nom){nom=String(nom||'').trim();if(!nom){toast('Escriu un nom per al grup');return null}
   if(!db){toast('Sense connexió a la base de dades');return null}
-  const ex=grups.find(g=>g.nom.toLowerCase()===nom.toLowerCase());if(ex){setCur(ex.id);return ex}
+  const ex=grups.find(g=>gKey(g.nom)===gKey(nom));if(ex){setCur(ex.id);return ex}
   const g={id:rid('g'),nom,creat:new Date().toISOString(),tancat:false};
   try{await db.doc('grups/'+g.id).set(g)}catch(e){toast('No s\'ha pogut crear el grup');return null}
   if(!grups.some(x=>x.id===g.id))grups.push(g);setCur(g.id);return g}
@@ -283,14 +298,16 @@ async function importFile(file){
   if(!list?.length){st('El fitxer no porta cap document.');return}
   lab.classList.add('off');let ok=0,skip=0,lost=0,g=null;
   const stop=(i,what)=>{st(`S'ha aturat al document ${i+1} de ${list.length}: ${what}. Importats ${ok}. Torna a triar el fitxer per continuar on s'ha quedat.`);lab.classList.remove('off')};
-  /* els grups de la còpia es recreen amb el mateix id; el que no en porti va al grup del nom escrit */
-  const fg=(Array.isArray(o.grups)?o.grups:[]).filter(x=>x&&x.id&&x.nom);
-  try{for(const x of fg)if(!grups.some(y=>y.id===x.id)){const n={id:String(x.id),nom:String(x.nom),creat:x.creat||new Date().toISOString(),tancat:!!x.tancat};await db.doc('grups/'+n.id).set(n);if(!grups.some(y=>y.id===n.id))grups.push(n)}}
+  /* els grups de la còpia van al grup que ja hi ha amb el mateix id o el mateix nom; si no n'hi ha cap, es recreen
+     amb el seu id. El que no porti grup va al grup del nom escrit */
+  const fg=(Array.isArray(o.grups)?o.grups:[]).filter(x=>x&&x.id&&x.nom),gmap={};
+  try{for(const x of fg){const same=grups.find(y=>y.id===x.id)||grups.find(y=>gKey(y.nom)===gKey(x.nom));if(same){gmap[x.id]=same.id;continue}
+    const n={id:String(x.id),nom:String(x.nom).trim(),creat:x.creat||new Date().toISOString(),tancat:!!x.tancat};await db.doc('grups/'+n.id).set(n);if(!grups.some(y=>y.id===n.id))grups.push(n);gmap[x.id]=n.id}}
   catch(e){return stop(0,'no s\'han pogut crear els grups')}
   const pics=(a,p)=>(Array.isArray(a)?a:[]).filter(s=>typeof s==='string'&&s.startsWith(p));
   for(const[i,raw]of list.entries()){
     st(`Important ${i+1} de ${list.length}…`);
-    let gid=fg.some(x=>x.id===raw.grup)?raw.grup:'';
+    let gid=gmap[raw.grup]||'';
     if(!gid){g=g||await newGroup($('#impNom').value||'Importades');if(!g)return stop(i,'no s\'ha pogut crear el grup');gid=g.id}
     const n=norm({...raw,grup:gid,imgs:[],pdfs:[]}),fotos=pics(raw.fotos,'data:image/'),fitx=pics(raw.fitxers,'data:application/pdf');
     /* el mateix document ja guardat (per id, o pel mateix establiment i número): s'actualitza aquell, no se'n fa un altre */
@@ -895,7 +912,7 @@ idbOpen().then(async d=>{idb=d;const rows=await tx('readonly',s=>s.getAll())||[]
   queue.sort((a,b)=>String(a.creat).localeCompare(String(b.creat)));
   for(const it of queue)if(!rows.some(r=>r.id===it.id))qPut(it);
   rQueue();pump()});
-{let nD=null;const tick=()=>{if(nD!=null)syncTxt=nD+(nD===1?' despesa':' despeses');$('#sync').textContent=online()?syncTxt:'Sense cobertura';refresh()},
+{let nD=null;const tick=()=>{if(nD!=null)syncTxt=nD+(nD===1?' despesa':' despeses');$('#sync').textContent=online()?syncTxt:'Sense cobertura';refresh();if(nD!=null&&gLoaded)joinGroups()},
   err=()=>{db=null;gLoaded=true;syncTxt='No es poden guardar dades';rNet();refresh();toast('Aquest navegador no deixa guardar dades (potser és una finestra privada).')};
  db.collection('grups').onSnapshot(s=>{grups=s.docs.map(x=>{const g=x.data();return{id:g.id,nom:String(g.nom||'Sense nom'),creat:g.creat||'',tancat:!!g.tancat}}).filter(g=>g.id);gLoaded=true;pickCur();tick()},err);
  db.collection('docs').onSnapshot(s=>{docs=s.docs.map(x=>norm(x.data()));nD=docs.length;tick()},err);}
