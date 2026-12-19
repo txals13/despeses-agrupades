@@ -40,8 +40,9 @@ Per si es decideix al revés, portar-ho cap aquí:
 ## Notes
 
 - 2026-12-19. Agrupació automàtica (12 i 13): provada només amb respostes
-  simulades de Gemini. Falta veure amb tiquets reals si agrupa bé, i encara no
-  es pot desfer una unió equivocada (caldria un «Separa»).
+  simulades de Gemini. Falta veure amb tiquets reals si agrupa bé. Una
+  agrupació equivocada es desfà amb «Separa»; no es poden unir dues entrades a
+  mà.
 - 2026-12-19. Primera versió. En importar la còpia de Compres del bar, les
   línies de 31 de les 35 factures no sumaven el total imprès. Abans de portar
   el detall de línies (millora 1) a Field Service Log, cal veure si la lectura

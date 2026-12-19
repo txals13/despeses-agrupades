@@ -423,7 +423,7 @@ const idbOpen=()=>new Promise(res=>{try{const r=indexedDB.open('despeses-cua',1)
   r.onsuccess=()=>res(r.result);r.onerror=r.onblocked=()=>res(null)}catch(e){res(null)}});
 const tx=(mode,fn)=>new Promise(res=>{if(!idb)return res(null);
   try{const t=idb.transaction('cua',mode),rq=fn(t.objectStore('cua'));t.oncomplete=()=>res(rq?.result??null);t.onerror=t.onabort=()=>res(null)}catch(e){res(null)}});
-const qPut=it=>tx('readwrite',s=>s.put({id:it.id,grup:it.grup||'',name:it.name||'',blobs:it.blobs,pages:it.pages||null,state:it.state==='reading'?'wait':it.state,out:it.out||null,tries:it.tries||0,err:it.err||'',creat:it.creat}));
+const qPut=it=>tx('readwrite',s=>s.put({id:it.id,grup:it.grup||'',name:it.name||'',blobs:it.blobs,pages:it.pages||null,state:it.state==='reading'?'wait':it.state,out:it.out||null,tries:it.tries||0,err:it.err||'',creat:it.creat,parts:it.parts||null,solo:!!it.solo}));
 function qDel(id){const it=queue.find(x=>x.id===id);if(!it)return;
   queue=queue.filter(x=>x!==it);it.urls.forEach(u=>URL.revokeObjectURL(u));if(openId===id){openId=null;setSt('')}
   tx('readwrite',s=>s.delete(id));rQueue()}
@@ -473,14 +473,25 @@ function mergeOut(a,b){const has=v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.leng
   r.iva=(Array.isArray(b.iva)?b.iva:[]).length>(Array.isArray(a.iva)?a.iva:[]).length?b.iva:a.iva||[];
   r.notes=[a.notes,b.notes].filter(Boolean).filter((x,i,l)=>l.indexOf(x)===i).join(' ');delete r.pagines;return r}
 function autoMerge(){let n=0;
-  for(let again=true;again;){again=false;const rd=queue.filter(x=>x.state==='ready'&&x.out&&x.id!==draft?._q);
+  for(let again=true;again;){again=false;const rd=queue.filter(x=>x.state==='ready'&&x.out&&!x.solo&&x.id!==draft?._q);
     out:for(let i=0;i<rd.length;i++)for(let j=i+1;j<rd.length;j++){const a=rd[i],b=rd[j];if(a.grup!==b.grup||!sameDoc(a.out,b.out))continue;
+      const part=x=>x.parts||[{nb:x.blobs.length,np:(x.pages||[]).length,out:x.out,name:x.name||''}];a.parts=[...part(a),...part(b)];
       a.out=mergeOut(a.out,b.out);a.blobs=[...a.blobs,...b.blobs];a.pages=[...(a.pages||[]),...(b.pages||[])];a.urls=[...a.urls,...b.urls];a.name='';
       queue=queue.filter(x=>x!==b);tx('readwrite',s=>s.delete(b.id));qPut(a);n++;again=true;break out}}
   return n}
+/* «Separa» desfà una agrupació. El que l'app havia unit torna a ser el que era abans d'unir-ho; el que havia agrupat la
+   lectura es parteix en una entrada per pàgina, que es torna a llegir sola. El que se separa ja no es torna a unir sol. */
+const canSplit=it=>it.state==='ready'&&(it.parts?.length>1||(!it.blobs.some(isPdf)&&(it.pages||[]).length>1));
+function separate(it){if(!canSplit(it)||draft?._q===it.id)return;
+  const base={grup:it.grup,tries:0,next:0,err:'',creat:it.creat,solo:true};let res,ib=0,ip=0;
+  if(it.parts?.length>1)res=it.parts.map(p=>{const o={...base,id:rid('q'),name:p.name||'',blobs:it.blobs.slice(ib,ib+p.nb),pages:it.pages.slice(ip,ip+p.np),urls:it.urls.slice(ip,ip+p.np),state:'ready',out:p.out};ib+=p.nb;ip+=p.np;return o});
+  else res=it.pages.map((b,i)=>({...base,id:rid('q'),name:'',blobs:[b],pages:[b],urls:[it.urls[i]],state:'wait',out:null}));
+  queue.splice(queue.indexOf(it),1,...res);tx('readwrite',s=>s.delete(it.id));res.forEach(qPut);rQueue();
+  toast(res[0].state==='ready'?`Separat en ${res.length} documents.`:`Separat en ${res.length} pàgines; es tornen a llegir una per una.`);
+  if(res[0].state==='wait'){if(online())pump();else plan()}}
 async function readItem(it){
   it.state='reading';rQueue();
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),180000),one=it.blobs.some(isPdf),was=it.id;let list=null;
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),180000),one=it.blobs.some(isPdf)||!!it.solo,was=it.id;let list=null;
   try{
     await expand(it);
     const out=await sample.json(PROMPT,{images:it.pages,one,signal:ac.signal});
@@ -528,11 +539,12 @@ function rQueue(){
      what=it.name||(pdf?'PDF':(n>1?n+' pàgines':'1 pàgina')),g=it.grup&&it.grup!==cur?' · '+gName(it.grup):'',
      info=it.state==='ready'&&o?.proveidor?o.proveidor+(n>1?' · '+n+' pàgines':'')+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g;
     return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${it.state}${it.state==='reading'?' busy':''}">${esc(lab(it))}</span><div class="mute">${esc(info)}</div></div>
-    <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
+    <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>${canSplit(it)?`<button class="ghost" data-qs="${esc(it.id)}">Separa</button>`:''}`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
     <button class="x${it.sure?' sure':''}" data-qx="${esc(it.id)}" aria-label="Esborra el document en espera">${it.sure?'Segur?':'×'}</button></div></div>`}).join(''):'';
 }
-$('#cua').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,it=queue.find(x=>x.id===(d.qo||d.qr||d.qx||d.qm));if(!it)return;
+$('#cua').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,it=queue.find(x=>x.id===(d.qo||d.qr||d.qx||d.qm||d.qs));if(!it)return;
   if(d.qo)openQ(it.id);
+  else if(d.qs)separate(it);
   else if(d.qm)openManual(it);
   else if(d.qr){it.state='wait';it.tries=0;it.next=0;it.err='';rQueue();qPut(it);if(online())pump();else plan()}
   else if(it.sure)qDel(it.id);
