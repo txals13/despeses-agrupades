@@ -82,7 +82,7 @@ header h1{font-size:24px}
 <section class="view" id="v-escanejar">
  <div class="scan" id="scan">
   <h2>Afegeix una despesa</h2>
-  <p>Fotografia el tiquet, o tria imatges o PDF de rebuts i factures. Les fotos que afegeixis juntes són pàgines d'un mateix document; cada PDF és un document.</p>
+  <p>Fotografia els tiquets, o tria de cop totes les imatges i PDF que vulguis. L'app els agrupa sola: les pàgines amb el mateix número de factura o rebut, i el rebut amb el seu comprovant de targeta, queden en una sola despesa.</p>
   <div class="cam">
    <label><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>Fes foto<input type="file" accept="image/*" capture="environment" id="fCam"></label>
    <label>Imatge o PDF<br><span style="font-size:13px;font-weight:400">de la galeria o dels fitxers</span><input type="file" accept="image/*,application/pdf,.pdf" multiple id="fGal"></label>
@@ -219,7 +219,7 @@ let db=null,sample={},assets=null,dl=null,docs=[],pages=[],draft=null,back='esca
 /* grups: cada despesa és d'un grup; les que no en tenen venen de l'app anterior (Compres del bar) */
 let grups=[],cur=LS.get('dg_cur')||'',gLoaded=false,gEdit='';
 /* cua: documents que esperen lectura o revisió */
-let idb=null,queue=[],working=false,openId=null,retryT=null,syncTxt='Connectant…',stOff=false;
+let idb=null,queue=[],working=false,openId=null,lotSt=false,retryT=null,syncTxt='Connectant…',stOff=false;
 const online=()=>navigator.onLine!==false;
 const hot=null;
 const gName=id=>grups.find(g=>g.id===id)?.nom||'';
@@ -350,8 +350,8 @@ async function addFiles(fl){for(const f of fl)pages.push({blob:await shrink(f),u
 function rSpike(){
   $('#spike').innerHTML=pages.map((p,i)=>`<div class="pg"><img src="${p.url}" alt="Pàgina ${i+1}"><b>${i+1}</b><button data-rm="${i}" aria-label="Treu la pàgina ${i+1}">×</button></div>`).join('');
   $('#read').disabled=!pages.length||sample===null;
-  const n=pages.length>1?` (${pages.length} pàgines)`:'';
-  $('#read').textContent=online()?'Llegeix el document'+n:'Deixa en espera'+n;
+  const n=pages.length>1?` (${pages.length} fotos)`:'';
+  $('#read').textContent=online()?(pages.length>1?'Llegeix i agrupa':'Llegeix el document')+n:'Deixa en espera'+n;
 }
 /* les imatges són pàgines del document que s'està muntant; cada PDF és un document sencer i va directe a la cua */
 async function picked(files){const pdfs=files.filter(isPdf),imgs=files.filter(f=>!isPdf(f));
@@ -390,9 +390,15 @@ async function expand(it){if(it.pages)return;const out=[];
   for(const b of it.blobs){if(isPdf(b))out.push(...await pdfPages(b));else out.push(b)}
   it.pages=out;it.urls=out.map(b=>URL.createObjectURL(b));qPut(it);rQueue()}
 
-const PROMPT=`Ets un extractor de dades de tiquets, rebuts, factures, albarans i comprovants de targeta. Les imatges són les pàgines d'UN SOL document, en ordre.
-Retorna NOMÉS un objecte JSON, sense text abans ni després, amb aquest esquema:
-{"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
+const PROMPT=`Ets un extractor de dades de tiquets, rebuts, factures, albarans i comprovants de targeta. Reps imatges numerades (Imatge 1, Imatge 2…) que són pàgines d'UN O MÉS documents, potser barrejades.
+Primer AGRUPA-LES per document:
+- Van juntes les pàgines amb el mateix número de factura, albarà o rebut, o que es continuen ("pàgina 2 de 3", una taula de línies que segueix, el peu amb els totals), del mateix establiment i data.
+- Un rebut i el comprovant de targeta del MATEIX pagament (mateix dia, mateix import) són UN sol document.
+- La mateixa pàgina fotografiada dues vegades va al mateix document.
+- Documents amb número, establiment o data diferents van separats. En cas de dubte, separa'ls.
+- Cada imatge ha de sortir en exactament un document.
+Retorna NOMÉS un objecte JSON, sense text abans ni després: {"documents":[DOCUMENT,…]}, on cada DOCUMENT té aquest esquema:
+{"pagines":[number] (els números de les imatges d'aquest document, en ordre de lectura),"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
 "categoria":${CATS.map(t=>JSON.stringify(t)).join('|')},"concepte":string,"moneda":string,"pagat":"targeta"|"efectiu"|"banc"|null,"targeta":string|null,
 "linies":[{"codi":string|null,"descripcio":string,"categoria":string,"quantitat":number,"unitat":"u"|"kg"|"l"|"m3","preu":number,"iva":number,"total":number}],
 "iva":[{"tipus":number,"base":number,"quota":number}],"base":number|null,"quota":number|null,"total":number|null,"notes":string}
@@ -408,7 +414,7 @@ Regles:
 - linies: NOMÉS si el document detalla productes o conceptes amb el seu import (factures i albarans de proveïdor, subministraments). Per a un tiquet senzill, deixa-ho buit.
 - A cada línia: quantitat = unitats reals comprades (si hi ha columnes QUANT. i UNITATS, fes servir UNITATS; pes en kg si es ven a pes). preu = preu unitari SENSE IVA. total = import de la línia SENSE IVA després de descomptes. iva = percentatge (21, 10, 4...). categoria = tipus de producte, en una o dues paraules.
 - Els descomptes en línia pròpia són línies amb total negatiu. Envasos, lloguer de comptador, terme fix i recàrrecs: línies pròpies.
-- Si el document té més pàgines que no hi són, total null i explica-ho a notes.
+- Si a un document li falten pàgines que no hi són, total null i explica-ho a notes.
 - Si un valor no es llegeix bé, no l'inventis: posa null o 0 i explica-ho a notes. notes en català, curt.`;
 
 /* ---------- cua d'espera (es guarda en aquest aparell) ---------- */
@@ -429,23 +435,59 @@ async function enqueue(){
   if(!pages.length)return;
   if(!cur){toast('Primer crea o tria un grup');return}
   const p=pages;pages=[];rSpike();
-  const it=await enqueueItem(p.map(x=>x.blob),p.map(x=>x.url));
+  /* moltes fotos: lots de 16; les pàgines d'un mateix document que quedin en lots diferents s'uneixen després pel número */
+  const its=[];for(let i=0;i<p.length;i+=16){const c=p.slice(i,i+16);its.push(await enqueueItem(c.map(x=>x.blob),c.map(x=>x.url)))}
+  const it=its[0];
   if(!gemKey()){setSt('Falta la clau de Gemini: posa-la a Grups. El document queda en espera; també el pots entrar a mà.');return}
   if(!online()){setSt('Sense cobertura. El document queda en espera i es llegirà sol quan torni.');stOff=true;plan();return}
-  openId=it.id;setSt('Llegint el document… pot trigar mig minut',1);pump();
+  openId=its.length===1?it.id:null;setSt(p.length>1?`Llegint i agrupant ${p.length} fotos… pot trigar una mica`:'Llegint el document… pot trigar mig minut',1);lotSt=its.length>1;pump();
 }
 $('#read').onclick=enqueue;
 
+/* una lectura pot tornar diversos documents: el lot es parteix en una entrada per document, amb les seves pàgines */
+function splitItem(it,list){const n=it.pages.length,used=new Set(),made=[];
+  for(const d of list){const idx=[...new Set((Array.isArray(d?.pagines)?d.pagines:[]).map(Number))].filter(i=>Number.isInteger(i)&&i>=1&&i<=n&&!used.has(i));
+    if(!idx.length)continue;idx.forEach(i=>used.add(i));made.push([idx,d])}
+  const rest=[];for(let i=1;i<=n;i++)if(!used.has(i))rest.push(i);
+  if(rest.length){if(!made.length)made.push([rest,list[0]||{}]);else if(made.length===1&&list.length===1)made[0][0].push(...rest);
+    else made.push([rest,{notes:'L\'app no ha sabut de quin document és aquesta pàgina. Revisa-la o entra-la a mà.'}])}
+  if(made.length===1){it.out=made[0][1];it.state='ready';it.err='';return[it]}
+  const res=made.map(([idx,d])=>({id:rid('q'),grup:it.grup,name:'',blobs:idx.map(i=>it.pages[i-1]),pages:idx.map(i=>it.pages[i-1]),urls:idx.map(i=>it.urls[i-1]),state:'ready',tries:0,next:0,out:d,err:'',creat:it.creat}));
+  queue.splice(queue.indexOf(it),1,...res);tx('readwrite',s=>s.delete(it.id));if(openId===it.id)openId=res[0].id+'*';return res}
+/* dues entrades llegides que són el mateix document s'uneixen soles:
+   A) mateix número i mateix establiment (pàgines d'una factura llegides per separat);
+   B) un comprovant de targeta i un rebut del mateix dia, import i moneda. */
+const sq=v=>String(v??'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+function sameDoc(a,b){if(!a||!b)return false;
+  const na=sq(a.numero),pa=sq(a.proveidor),pb=sq(b.proveidor),fa=sq(a.nif_proveidor);
+  if(na.length>=3&&na===sq(b.numero)&&((fa&&fa===sq(b.nif_proveidor))||(pa&&pb&&(pa.includes(pb)||pb.includes(pa)))))return true;
+  const sa=a.tipus==='comprovant de targeta',sb=b.tipus==='comprovant de targeta';
+  return sa!==sb&&!!a.data&&a.data===b.data&&a.total!=null&&b.total!=null&&Math.abs(num(a.total)-num(b.total))<0.011&&sq(a.moneda||'EUR')===sq(b.moneda||'EUR')}
+function mergeOut(a,b){const has=v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length),slipA=a.tipus==='comprovant de targeta',slipB=b.tipus==='comprovant de targeta';
+  /* manen les dades del rebut o factura; del comprovant en surten l'import cobrat i la targeta */
+  const main=slipA&&!slipB?b:a,other=main===a?b:a,r={...other};for(const[k,v]of Object.entries(main))if(has(v))r[k]=v;
+  const slip=slipA?a:slipB?b:null;if(slip){for(const k of['total','targeta','pagat','hora'])if(has(slip[k]))r[k]=slip[k]}
+  else if(b.total!=null)r.total=b.total;
+  const la=Array.isArray(a.linies)?a.linies:[],lb=Array.isArray(b.linies)?b.linies:[],key=l=>sq(l.descripcio)+'|'+num(l.quantitat)+'|'+num(l.total),seen=new Set(la.map(key));
+  r.linies=lb.length&&lb.every(l=>seen.has(key(l)))?la:[...la,...lb];
+  r.iva=(Array.isArray(b.iva)?b.iva:[]).length>(Array.isArray(a.iva)?a.iva:[]).length?b.iva:a.iva||[];
+  r.notes=[a.notes,b.notes].filter(Boolean).filter((x,i,l)=>l.indexOf(x)===i).join(' ');delete r.pagines;return r}
+function autoMerge(){let n=0;
+  for(let again=true;again;){again=false;const rd=queue.filter(x=>x.state==='ready'&&x.out&&x.id!==draft?._q);
+    out:for(let i=0;i<rd.length;i++)for(let j=i+1;j<rd.length;j++){const a=rd[i],b=rd[j];if(a.grup!==b.grup||!sameDoc(a.out,b.out))continue;
+      a.out=mergeOut(a.out,b.out);a.blobs=[...a.blobs,...b.blobs];a.pages=[...(a.pages||[]),...(b.pages||[])];a.urls=[...a.urls,...b.urls];a.name='';
+      queue=queue.filter(x=>x!==b);tx('readwrite',s=>s.delete(b.id));qPut(a);n++;again=true;break out}}
+  return n}
 async function readItem(it){
   it.state='reading';rQueue();
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),120000);
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),180000),one=it.blobs.some(isPdf),was=it.id;let list=null;
   try{
     await expand(it);
-    const o={images:it.pages,modelTier:'complex',signal:ac.signal};let out;
-    if(typeof sample.json==='function')out=await sample.json(PROMPT,o);
-    else{const r=await sample(PROMPT,o);out=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1))}
-    it.out=out;it.state='ready';it.err='';
+    const out=await sample.json(PROMPT,{images:it.pages,one,signal:ac.signal});
+    list=(Array.isArray(out?.documents)?out.documents:[out]).filter(x=>x&&typeof x==='object');
+    if(!list.length)throw{code:'api'};
   }catch(e){
+    list=null;
     if(e?.code==='nokey'){it.state='wait';it.next=0}
     else if(e?.code==='key'){it.state='error';it.err='Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida')}
     else if(e?.code==='pdf'){it.state='error';it.err='No s\'ha pogut obrir el PDF. Potser té contrasenya o està malmès.'}
@@ -455,12 +497,18 @@ async function readItem(it){
   }
   clearTimeout(tm);
   if(!queue.includes(it))return;
-  await qPut(it);rQueue();
-  const name=it.out?.proveidor?': '+it.out.proveidor:'';
-  if(it.id===openId){openId=null;
-    if(it.state==='ready'){setSt('');if(!draft&&view==='escanejar')openQ(it.id);else toast('Document llegit'+name+'. Ja el pots revisar.')}
-    else setSt(it.state==='error'?it.err:'No hi ha prou cobertura. El document queda en espera i es tornarà a provar sol.')}
-  else if(it.state==='ready')toast('Document llegit'+name+'. Ja el pots revisar.');
+  let made=[it];
+  if(list){if(one){it.out=list[0];it.state='ready';it.err=''}else made=splitItem(it,list)}
+  for(const x of made)await qPut(x);
+  const joined=list?autoMerge():0,alive=made.filter(x=>queue.includes(x)),mine=openId===was||openId===made[0].id+'*';
+  rQueue();
+  const name=made[0].out?.proveidor?': '+made[0].out.proveidor:'',many=made.length>1||lotSt,
+    left=made.length-joined,txt=!list?'':left>1||(many&&!joined)?(made.length>1?`Les fotos s'han agrupat en ${left} documents. `:'Document llegit. ')+'Revisa\'ls a la llista.':joined?'Document llegit i unit amb un altre que ja era a la llista.':'Document llegit'+name+'. Ja el pots revisar.';
+  if(mine){openId=null;
+    if(!list)setSt(it.state==='error'?it.err:'No hi ha prou cobertura. El document queda en espera i es tornarà a provar sol.');
+    else if(made.length===1&&alive.length===1&&!joined){setSt('');if(!draft&&view==='escanejar')openQ(alive[0].id);else toast(txt)}
+    else setSt(txt)}
+  else if(list){toast(txt);if(lotSt&&!queue.some(x=>x.state==='wait'||x.state==='reading')){lotSt=false;setSt('')}}
 }
 async function pump(){
   if(working||!sample||!gemKey())return;working=true;clearTimeout(retryT);
@@ -478,7 +526,7 @@ function rQueue(){
    (idb||!queue.some(x=>x.state!=='ready')?'':'<div class="warn">Aquest navegador no pot guardar els documents en espera. No tanquis l\'app fins que s\'hagin llegit.</div>')+
    queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,
      what=it.name||(pdf?'PDF':(n>1?n+' pàgines':'1 pàgina')),g=it.grup&&it.grup!==cur?' · '+gName(it.grup):'',
-     info=it.state==='ready'&&o?.proveidor?o.proveidor+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g;
+     info=it.state==='ready'&&o?.proveidor?o.proveidor+(n>1?' · '+n+' pàgines':'')+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g;
     return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${it.state}${it.state==='reading'?' busy':''}">${esc(lab(it))}</span><div class="mute">${esc(info)}</div></div>
     <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
     <button class="x${it.sure?' sure':''}" data-qx="${esc(it.id)}" aria-label="Esborra el document en espera">${it.sure?'Segur?':'×'}</button></div></div>`}).join(''):'';
@@ -731,8 +779,8 @@ const GEM='https://generativelanguage.googleapis.com/v1beta/models/';
 function gemKey(){return(LS.get('dg_gem')||'').trim()}
 let gemLite=false;
 async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
-  const parts=[{text:'Imatges: '+o.images.length+'.'}];
-  for(const b of o.images)parts.push({inline_data:{mime_type:b.type||'image/jpeg',data:(await toData(b)).split(',')[1]}});
+  const parts=[{text:'Imatges: '+o.images.length+'.'+(o.one?' Totes són pàgines d\'UN SOL document, en ordre: retorna un sol DOCUMENT.':'')}];let k=0;
+  for(const b of o.images){parts.push({text:'Imatge '+(++k)+':'});parts.push({inline_data:{mime_type:b.type||'image/jpeg',data:(await toData(b)).split(',')[1]}})}
   const body=JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
   const call=async m=>{const r=await fetch(GEM+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body,signal:o.signal});
     const j=await r.json().catch(()=>null);

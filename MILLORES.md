@@ -22,6 +22,8 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 9 | Còpia de seguretat en un sol `.json` amb fotos i PDF, i importació sense duplicar | Fet | Les dades van a Drive i al ZIP del projecte | pendent |
 | 10 | Resum per establiment | Fet | El resum és per categoria i forma de pagament | pendent |
 | 11 | Exportació a CSV (despeses i línies) | Fet | Té Excel, més complet | no cal |
+| 12 | Agrupació automàtica: es trien de cop moltes fotos i una sola lectura diu quines pàgines són del mateix document (mateix número de factura o rebut, pàgines que es continuen) | Fet | Cada foto és una despesa; diverses pàgines s'afegeixen a mà dins la despesa | pendent |
+| 13 | Unir sols el rebut i el comprovant de targeta del mateix dia i import, i les pàgines d'una factura llegides per separat | Fet, sense confirmació | Ho proposa amb «Uneix-los» i s'ha d'acceptar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
@@ -37,6 +39,9 @@ Per si es decideix al revés, portar-ho cap aquí:
 
 ## Notes
 
+- 2026-12-19. Agrupació automàtica (12 i 13): provada només amb respostes
+  simulades de Gemini. Falta veure amb tiquets reals si agrupa bé, i encara no
+  es pot desfer una unió equivocada (caldria un «Separa»).
 - 2026-12-19. Primera versió. En importar la còpia de Compres del bar, les
   línies de 31 de les 35 factures no sumaven el total imprès. Abans de portar
   el detall de línies (millora 1) a Field Service Log, cal veure si la lectura
