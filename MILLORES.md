@@ -26,6 +26,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 13 | Unir sols el rebut i el comprovant de targeta del mateix dia i import, i les pàgines d'una factura llegides per separat | Fet, sense confirmació | Ho proposa amb «Uneix-los» i s'ha d'acceptar | pendent |
 | 14 | Comprovació de la lectura: torna a llegir les fotos i els PDF d'una còpia i compara el resultat amb les dades que la còpia portava (què quadra dins de cada document i quins camps canvien), sense desar res | Fet (a Grups) | No hi és | pendent |
 | 15 | Dos grups amb el mateix nom són un de sol: en importar una còpia, les despeses van al grup que ja té aquell nom, i els grups repetits que ja hi hagi s'uneixen sols | Fet | Comprovar (allà les despeses van per projecte) | pendent |
+| 16 | Documents únics: un fitxer idèntic a un de guardat, en espera o ja triat no es torna a afegir (empremta SHA-256, abans de gastar cap lectura); un document llegit amb el mateix número i establiment, o el mateix establiment, dia i import, surt com a «Repetit» a la llista d'espera i a la revisió, i per desar-lo cal confirmar-ho | Fet | Té «Treu la repetida» per fotos del mateix paper; comprovar què mira | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 

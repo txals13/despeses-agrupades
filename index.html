@@ -368,7 +368,32 @@ async function shrink(file){
     const c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
     c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}catch(e){return file}
 }
-async function addFiles(fl){for(const f of fl)pages.push({blob:await shrink(f),url:''});pages.forEach(p=>p.url||(p.url=URL.createObjectURL(p.blob)));rSpike()}
+/* Documents repetits. Abans de llegir: l'empremta (SHA-256) de cada fitxer es compara amb la dels que ja són guardats,
+   a la llista d'espera o triats, i el que és idèntic no es torna a afegir. Després de llegir: el mateix número i
+   establiment, o (si algun no porta número) el mateix establiment, dia i import, és un document repetit: s'avisa a la
+   llista d'espera i a la revisió, i per desar-lo cal confirmar-ho. */
+const aHash=new Map(),bHash=new WeakMap();
+async function fp(b){if(bHash.has(b))return bHash.get(b);let h=null;
+  try{h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){}
+  bHash.set(b,h);return h}
+async function known(){const m=new Map();
+  for(const d of docs)for(const id of[...d.imgs,...d.pdfs]){
+    if(!aHash.has(id)){let h=null;try{const b=await assets.get(id);if(b)h=await fp(b)}catch(e){}aHash.set(id,h)}
+    const h=aHash.get(id);if(h)m.set(h,'ja és guardat ('+(d.proveidor||'sense nom')+', '+fDate(d.data)+')')}
+  for(const it of queue)for(const b of it.blobs){const h=await fp(b);if(h)m.set(h,'ja és a la llista d\'espera')}
+  for(const p of pages){const h=await fp(p.blob);if(h)m.set(h,'ja l\'havies triat')}
+  return m}
+const provEq=(a,b)=>{const fa=sq(a.nif_proveidor),pa=sq(a.proveidor),pb=sq(b.proveidor);return!!(fa&&fa===sq(b.nif_proveidor))||!!(pa&&pb&&(pa.includes(pb)||pb.includes(pa)))};
+function dupOf(o,id){if(!o)return null;const n=sq(o.numero),t=nn(o.total);
+  return docs.find(x=>x.id!==id&&provEq(o,x)&&((!!n&&n===sq(x.numero))||
+    ((!n||!x.numero)&&!!o.data&&o.data===x.data&&t!=null&&x.total!=null&&Math.abs(t-x.total)<0.011&&(!o.hora||!x.hora||String(o.hora).slice(0,5)===x.hora))))||null}
+const dupTxt=x=>[x.numero,x.proveidor,fDate(x.data),x.total!=null?money(x.total,x.moneda):''].filter(Boolean).join(' · ')+(x.grup&&x.grup!==cur?' · grup «'+gName(x.grup)+'»':'');
+const repMsg=rep=>{if(rep.length)toast(rep.length===1?`No s'ha afegit ${rep[0]}`:`${rep.length} fitxers no s'han afegit perquè ja hi eren`)};
+async function addFiles(fl,k,rep){
+  for(const f of fl){const b=await shrink(f),h=await fp(b);
+    if(h&&k.has(h)){rep.push((f.name?'«'+f.name+'»':'una foto')+': '+k.get(h));continue}
+    if(h)k.set(h,'ja l\'havies triat');pages.push({blob:b,url:''})}
+  pages.forEach(p=>p.url||(p.url=URL.createObjectURL(p.blob)));rSpike()}
 function rSpike(){
   $('#spike').innerHTML=pages.map((p,i)=>`<div class="pg"><img src="${p.url}" alt="Pàgina ${i+1}"><b>${i+1}</b><button data-rm="${i}" aria-label="Treu la pàgina ${i+1}">×</button></div>`).join('');
   $('#read').disabled=!pages.length||sample===null;
@@ -376,8 +401,10 @@ function rSpike(){
   $('#read').textContent=online()?(pages.length>1?'Llegeix i agrupa':'Llegeix el document')+n:'Deixa en espera'+n;
 }
 /* les imatges són pàgines del document que s'està muntant; cada PDF és un document sencer i va directe a la cua */
-async function picked(files){const pdfs=files.filter(isPdf),imgs=files.filter(f=>!isPdf(f));
-  if(imgs.length)addFiles(imgs);
+async function picked(files){const imgs=files.filter(f=>!isPdf(f)),k=await known(),rep=[],pdfs=[];
+  if(imgs.length)await addFiles(imgs,k,rep);
+  for(const f of files.filter(isPdf)){const h=await fp(f);if(h&&k.has(h))rep.push('«'+(f.name||'PDF')+'»: '+k.get(h));else{if(h)k.set(h,'ja l\'havies triat');pdfs.push(f)}}
+  repMsg(rep);
   if(!pdfs.length)return;
   if(!cur){toast('Primer crea o tria un grup');return}
   const its=[];for(const f of pdfs)its.push(await enqueueItem([f],null,f.name));
@@ -557,10 +584,10 @@ function rQueue(){
   const lab=it=>it.state==='wait'?(!gemKey()?'Falta la clau de Gemini':!online()?'Esperant cobertura':it.tries?'Es tornarà a provar':'A la cua'):it.state==='reading'?'Llegint…':it.state==='ready'?'Per revisar':'No s\'ha pogut llegir';
   $('#cua').innerHTML=queue.length?`<h3>En espera <span class="mute">· ${queue.length}</span></h3>`+
    (idb||!queue.some(x=>x.state!=='ready')?'':'<div class="warn">Aquest navegador no pot guardar els documents en espera. No tanquis l\'app fins que s\'hagin llegit.</div>')+
-   queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,
+   queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,dup=it.state==='ready'?dupOf(o):null,
      what=it.name||(pdf?'PDF':(n>1?n+' pàgines':'1 pàgina')),g=it.grup&&it.grup!==cur?' · '+gName(it.grup):'',
      info=it.state==='ready'&&o?.proveidor?o.proveidor+(n>1?' · '+n+' pàgines':'')+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g;
-    return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${it.state}${it.state==='reading'?' busy':''}">${esc(lab(it))}</span><div class="mute">${esc(info)}</div></div>
+    return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${dup?'error':it.state}${it.state==='reading'?' busy':''}">${dup?'Repetit':esc(lab(it))}</span><div class="mute">${esc(info)}${dup?'<br>Ja és guardat: '+esc(dupTxt(dup)):''}</div></div>
     <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>${canSplit(it)?`<button class="ghost" data-qs="${esc(it.id)}">Separa</button>`:''}`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
     <button class="x${it.sure?' sure':''}" data-qx="${esc(it.id)}" aria-label="Esborra el document en espera">${it.sure?'Segur?':'×'}</button></div></div>`}).join(''):'';
 }
@@ -625,9 +652,9 @@ function calc(d){
   else{if(both&&Math.abs(d.base+d.quota-d.total)>0.05)m.push(`Base + IVA = ${e(d.base+d.quota)}, però el total diu ${e(d.total)}.`);
     if(hasL&&Math.abs(la-d.total)>0.05)m.push(`Les línies sumen ${e(la)} amb IVA, però el total diu ${e(d.total)} (diferència ${e(d.total-la)}). Revisa les línies.`)}
   if(!d.data)m.push('Falta la data.');
-  const dup=docs.find(x=>x.id!==d.id&&d.numero&&x.numero===d.numero&&x.proveidor.toLowerCase()===d.proveidor.toLowerCase());
-  if(dup)m.push(`Ja hi ha un document ${d.numero} de ${d.proveidor} guardat${dup.grup&&dup.grup!==d.grup?' al grup «'+gName(dup.grup)+'»':''}.`);
-  return{base,amb,lb,la,m,ok:d.total!=null&&(both||hasL)};
+  const dup=dupOf(d,d.id);
+  if(dup)m.push(`Sembla repetit. Ja hi ha guardat: ${dupTxt(dup)}. Si és el mateix document, descarta aquest.`);
+  return{base,amb,lb,la,m,dup,ok:d.total!=null&&(both||hasL)};
 }
 const opt=(arr,v)=>arr.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const allCats=()=>[...new Set([...CATS,...docs.map(d=>d.categoria),...docs.flatMap(d=>d.linies.map(l=>l.categoria))].filter(Boolean))];
@@ -708,6 +735,8 @@ async function save(btn,noImg){
   if(!db){toast('Sense connexió a la base de dades');return}
   if(!draft.proveidor.trim()){toast('Falta l\'establiment');return}
   if(!grups.some(g=>g.id===draft.grup)){toast('Tria un grup');return}
+  /* un document que sembla repetit no es desa sense confirmar-ho */
+  if(!btn.dataset.dup&&!docs.some(x=>x.id===draft.id)&&dupOf(draft,draft.id)){btn.dataset.dup=1;btn.textContent='Repetit. Desa igualment';toast('Aquest document sembla que ja és guardat');return}
   btn.disabled=true;btn.textContent='Guardant…';
   const d={...draft},q=d._q;
   /* si una foto o un PDF no es pot pujar, no es guarda res: es torna a provar o es tria guardar sense */
