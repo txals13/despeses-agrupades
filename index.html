@@ -959,8 +959,11 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
         run.ac=new AbortController();const tm=setTimeout(()=>run.ac.abort(),180000);let out;
         try{out=await sample.json(PROMPT,{images:imgs,one:true,signal:run.ac.signal})}finally{clearTimeout(tm)}
         const d=(Array.isArray(out?.documents)?out.documents:[out]).find(y=>y&&typeof y==='object');if(!d)throw{code:'api'};
-        neu=norm(d);ai=d}
-      catch(e){code=e?.code||'';err=code==='key'?'Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida'):code==='pdf'?'No s\'ha pogut obrir el PDF.':code==='pdflib'?'No s\'ha pogut carregar el lector de PDF.':code==='rate_limited'?'Gemini diu que hi ha massa lectures seguides.':'No s\'ha pogut llegir'+(e?.message?': '+e.message:'.')}
+        const nd=norm(d);
+        /* una resposta sense establiment, total ni línies no és una lectura: es torna a provar */
+        if(!nd.proveidor&&nd.total==null&&!nd.linies.length)throw{code:'buida'};
+        neu=nd;ai=d}
+      catch(e){code=e?.code||'';err=code==='key'?'Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida'):code==='pdf'?'No s\'ha pogut obrir el PDF.':code==='pdflib'?'No s\'ha pogut carregar el lector de PDF.':code==='rate_limited'?'Gemini diu que hi ha massa lectures seguides.':code==='buida'?'La lectura ha tornat buida.':'No s\'ha pogut llegir'+(e?.message?': '+e.message:'.')}
       if(neu||run.stop||code==='pdf')break;
       /* una petició rebutjada abans d'haver-ne llegit cap és cosa de la clau: no cal provar la resta */
       if(code==='key'){if(!chkRows.some(r=>r.neu))run.stop=true;break}
