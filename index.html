@@ -141,9 +141,11 @@ tr:last-child td{border-bottom:0}
 .filt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
 .filt>*{min-width:0;width:100%}
 .filt[hidden],.filt>[hidden]{display:none}
+.filt label{display:grid;gap:2px;font-size:13px}
 </style>
 <section class="view" id="v-resum">
  <div class="tools"><select id="mRes" aria-label="Període"></select><button class="ghost" id="csv">Exporta CSV</button></div>
+ <div class="filt" id="rng" hidden><label class="mute">Des del<input type="date" id="dFrom"></label><label class="mute">Fins al<input type="date" id="dTo"></label></div>
  <div class="filt" id="filt" hidden><select id="fEst" aria-label="Filtra per establiment"></select><select id="fCat" aria-label="Filtra per categoria"></select><select id="fPay" aria-label="Filtra per forma de pagament"></select><button class="ghost" id="fClr" hidden>Treu els filtres</button></div>
  <div id="res"></div>
  <div id="prodBox" hidden>
@@ -837,7 +839,17 @@ const sorted=o=>Object.entries(o).sort((a,b)=>Math.max(...Object.values(b[1]))-M
 /* Filtres del resum. Mes, establiment, categoria i forma de pagament trien despeses; la cerca i la categoria de producte
    trien línies dins d'aquestes despeses. Les exportacions CSV segueixen els mateixos filtres. Una despesa pagada a mitges
    surt tant amb el filtre d'efectiu com amb el de la seva targeta. */
-const monthDocs=()=>{const m=$('#mRes').value;return gdocs().filter(d=>!m||(d.data||'').startsWith(m))};
+/* Període del resum: tot el grup, un any («2026»), un trimestre («2026-T2»), un mes («2026-05») o entre dues dates («R»).
+   Les despeses sense data només surten a «Tot el grup». */
+const perIn=(v,dt)=>{if(!v)return true;if(!dt)return false;
+  if(v==='R'){const a=$('#dFrom').value,b=$('#dTo').value;return(!a||dt>=a)&&(!b||dt<=b)}
+  const q=/^(\d{4})-T([1-4])$/.exec(v);return q?dt.startsWith(q[1])&&Math.ceil(+dt.slice(5,7)/3)===+q[2]:dt.startsWith(v)};
+const perLab=v=>v==='R'?[$('#dFrom').value,$('#dTo').value].filter(Boolean).join(' a '):v;
+function fillPer(){const sel=$('#mRes'),v=sel.value,ms=months(),ys=[...new Set(ms.map(m=>m.slice(0,4)))],qs=[...new Set(ms.map(m=>m.slice(0,4)+'-T'+Math.ceil(+m.slice(5)/3)))],
+    og=(t,l)=>l.length?`<optgroup label="${t}">${l.map(([k,x])=>`<option value="${k}">${esc(x)}</option>`).join('')}</optgroup>`:'';
+  sel.innerHTML='<option value="">Tot el grup</option><option value="R">Entre dues dates…</option>'+og('Anys',ys.map(y=>[y,'Any '+y]))+og('Trimestres',qs.map(q=>[q,q.slice(5)+' de '+q.slice(0,4)+' ('+['gen–març','abr–juny','jul–set','oct–des'][q.slice(-1)-1]+')']))+og('Mesos',ms.map(m=>[m,mLabel(m)]));
+  sel.value=v==='R'||ys.includes(v)||qs.includes(v)||ms.includes(v)?v:'';$('#rng').hidden=sel.value!=='R'}
+const monthDocs=()=>{const v=$('#mRes').value;return gdocs().filter(d=>perIn(v,d.data||''))};
 const catOf=d=>d.categoria||'Sense categoria',payKeys=d=>paySplit(d,docTotal(d)).map(x=>x[0]||'-');
 const payLab=k=>{const[p,n]=k.split('|');return PAY[p]?PAY[p]+(n?' ···· '+n:''):'Sense indicar'};
 function period(){const e=$('#fEst').value,c=$('#fCat').value,p=$('#fPay').value,en=estNames(docs);
@@ -859,7 +871,7 @@ function estNames(l){const nif={},cnt={},lab={},up=s=>+(s===s.toUpperCase());
   for(const d of l){const n=d.proveidor.trim();if(n){const c=cnt[key(d)]??={};c[n]=(c[n]||0)+1}}
   for(const k in cnt)lab[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1]||up(a[0])-up(b[0])||a[0].localeCompare(b[0]))[0][0];
   return d=>lab[key(d)]||'Sense nom'}
-function rRes(){fillM($('#mRes'),'Tot el grup');rFilt();const l=period();$('#prodBox').hidden=true;
+function rRes(){fillPer();rFilt();const l=period();$('#prodBox').hidden=true;
   if(!l.length){$('#res').innerHTML=`<div class="empty">${cur?(monthDocs().length?'Cap despesa amb aquests filtres.':'Sense despeses en aquest període.'):'Crea un grup per començar.'}</div>`;return}
   const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={},en=estNames(docs);
   for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
@@ -872,7 +884,7 @@ function rRes(){fillM($('#mRes'),'Tot el grup');rFilt();const l=period();$('#pro
    +tbl('Per establiment',sorted(est).slice(0,15),curs)
    +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).'):'');
   $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
-for(const s of['#mRes','#fEst','#fCat','#fPay'])$(s).onchange=rRes;
+for(const s of['#mRes','#fEst','#fCat','#fPay','#dFrom','#dTo'])$(s).onchange=rRes;
 $('#fClr').onclick=()=>{for(const s of['#fEst','#fCat','#fPay'])$(s).value='';rRes()};
 
 /* línies de les despeses filtrades que passen la cerca i la categoria de producte: [{d, x, p (establiment)}] */
@@ -899,7 +911,7 @@ $('#qp').oninput=rProd;$('#fLcat').onchange=rProd;$('#prodMore').onclick=()=>{pr
 async function csv(rows,name){
   const data='\uFEFF'+rows.map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
   try{if(!dl)throw 0;await dl.save({filename:name,data});}catch(e){try{await navigator.clipboard.writeText(data);toast('CSV copiat al porta-retalls')}catch(_){toast('No s\'ha pogut exportar')}}}
-const fName=s=>(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+s+($('#mRes').value?' '+$('#mRes').value:'')+'.csv';
+const fName=s=>(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+s+(perLab($('#mRes').value)?' '+perLab($('#mRes').value):'')+'.csv';
 $('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','En efectiu','Notes']];
   for(const d of period().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))){const t=docTotal(d),b=docBase(d);
     rows.push([gName(d.grup),d.data,d.hora,d.categoria,d.proveidor,d.nif_proveidor,d.tipus,d.numero,d.concepte,r2(b),r2(t-b),r2(t),d.moneda,PAY[d.pagat]||'',d.targeta,cashOf(d,t)?r2(cashOf(d,t)):'',d.notes])}
