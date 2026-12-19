@@ -24,6 +24,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 11 | Exportació a CSV (despeses i línies) | Fet | Té Excel, més complet | no cal |
 | 12 | Agrupació automàtica: es trien de cop moltes fotos i una sola lectura diu quines pàgines són del mateix document (mateix número de factura o rebut, pàgines que es continuen) | Fet | Cada foto és una despesa; diverses pàgines s'afegeixen a mà dins la despesa | pendent |
 | 13 | Unir sols el rebut i el comprovant de targeta del mateix dia i import, i les pàgines d'una factura llegides per separat | Fet, sense confirmació | Ho proposa amb «Uneix-los» i s'ha d'acceptar | pendent |
+| 14 | Comprovació de la lectura: torna a llegir les fotos i els PDF d'una còpia i compara el resultat amb les dades que la còpia portava (què quadra dins de cada document i quins camps canvien), sense desar res | Fet (a Grups) | No hi és | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
@@ -38,6 +39,10 @@ Per si es decideix al revés, portar-ho cap aquí:
 - Tres idiomes.
 
 ## Notes
+
+- 2026-12-19. Comprovació de la lectura (14): provada només amb respostes
+  simulades de Gemini. Llegeix cada document de la còpia per separat, de manera
+  que comprova l'extracció de dades, no l'agrupació de fotos barrejades.
 
 - 2026-12-19. Agrupació automàtica (12 i 13): provada només amb respostes
   simulades de Gemini. Falta veure amb tiquets reals si agrupa bé. Una
