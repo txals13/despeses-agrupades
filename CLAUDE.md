@@ -42,8 +42,10 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
 ## Lectura
 
 - `gemini()` crida `generateContent` amb la clau a la URL (amb capçaleres
-  pròpies el navegador falla al preflight). Prova `gemini-3.5-flash` i, si la
-  clau no el té, `gemini-3.5-flash-lite`.
+  pròpies el navegador falla al preflight). Prova els models de `MODELS` per ordre
+  (`gemini-3.5-flash` primer) i passa al següent si la clau no el té (404, o 429
+  amb «limit: 0» al nivell gratuït). Sense saldo o amb el límit diari esgotat,
+  `gemStop` atura les lectures.
 - Una lectura rep totes les fotos del lot, numerades, i torna
   `{"documents":[{pagines:[…], …}]}`. `splitItem()` parteix el lot en una
   entrada per document i `autoMerge()` uneix les entrades que són el mateix

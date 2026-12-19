@@ -30,7 +30,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 17 | Esborrar un grup amb totes les seves despeses, fotos i PDF (amb confirmació que diu quantes se n'esborren), i «Esborra-ho tot» per buidar l'aparell | Fet | Comprovar | pendent |
 | 18 | Als resums, el mateix establiment escrit de maneres diferents compta com un de sol (sense majúscules, accents, signes ni «S.L.», o pel mateix NIF); es mostra el nom més escrit i les despeses no es toquen | Fet (Resum i preus de productes) | Comprovar | pendent |
 | 19 | Comprovar el caràcter de control del NIF (DNI, NIE i NIF d'entitat) i avisar a la revisió quan no és vàlid: a la prova real, 10 de 34 NIF van sortir mal llegits | Fet | Comprovar | pendent |
-| 20 | Quan Google diu que la clau de Gemini no té saldo, les lectures s'aturen a la primera amb un missatge clar, i els documents queden en espera sense gastar reintents | Fet | Comprovar | pendent |
+| 20 | Quan Google diu que la clau de Gemini no té saldo, les lectures s'aturen a la primera amb un missatge clar, i els documents queden en espera sense gastar reintents; el mateix amb el límit diari d'una clau gratuïta, i si la clau no té un model es prova el següent | Fet (el límit diari i els models de recanvi, només amb errors simulats) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
