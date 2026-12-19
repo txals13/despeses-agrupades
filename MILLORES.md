@@ -24,11 +24,12 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 11 | Exportació a CSV (despeses i línies) | Fet | Té Excel, més complet | no cal |
 | 12 | Agrupació automàtica: es trien de cop moltes fotos i una sola lectura diu quines pàgines són del mateix document (mateix número de factura o rebut, pàgines que es continuen) | Fet | Cada foto és una despesa; diverses pàgines s'afegeixen a mà dins la despesa | pendent |
 | 13 | Unir sols el rebut i el comprovant de targeta del mateix dia i import, i les pàgines d'una factura llegides per separat | Fet, sense confirmació | Ho proposa amb «Uneix-los» i s'ha d'acceptar | pendent |
-| 14 | Comprovació de la lectura: torna a llegir les fotos i els PDF d'una còpia i compara el resultat amb les dades que la còpia portava (què quadra dins de cada document i quins camps canvien), i, si es vol, desa la lectura nova a les despeses conservant el grup, les fotos i els PDF | Fet (a Grups) | No hi és | pendent |
+| 14 | Comprovació de la lectura: torna a llegir les fotos i els PDF d'una còpia i compara el resultat amb les dades que la còpia portava (què quadra dins de cada document i quins camps canvien), i, si es vol, desa de la lectura nova les línies, els imports que sumen el total i els camps buits, sense trepitjar l'establiment, el NIF, el número ni la data que ja hi havia | Fet (a Grups) | No hi és | pendent |
 | 15 | Dos grups amb el mateix nom són un de sol: en importar una còpia, les despeses van al grup que ja té aquell nom, i els grups repetits que ja hi hagi s'uneixen sols | Fet | Comprovar (allà les despeses van per projecte) | pendent |
 | 16 | Documents únics: un fitxer idèntic a un de guardat, en espera o ja triat no es torna a afegir (empremta SHA-256, abans de gastar cap lectura); un document llegit amb el mateix número i establiment, o el mateix establiment, dia i import, surt com a «Repetit» a la llista d'espera i a la revisió, i per desar-lo cal confirmar-ho | Fet | Té «Treu la repetida» per fotos del mateix paper; comprovar què mira | pendent |
 | 17 | Esborrar un grup amb totes les seves despeses, fotos i PDF (amb confirmació que diu quantes se n'esborren), i «Esborra-ho tot» per buidar l'aparell | Fet | Comprovar | pendent |
 | 18 | Als resums, el mateix establiment escrit de maneres diferents compta com un de sol (sense majúscules, accents, signes ni «S.L.», o pel mateix NIF); es mostra el nom més escrit i les despeses no es toquen | Fet (Resum i preus de productes) | Comprovar | pendent |
+| 19 | Comprovar el caràcter de control del NIF (DNI, NIE i NIF d'entitat) i avisar a la revisió quan no és vàlid: a la prova real, 10 de 34 NIF van sortir mal llegits | Fet | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
