@@ -431,6 +431,7 @@ async function picked(files){const imgs=files.filter(f=>!isPdf(f)),k=await known
   if(!cur){toast('Primer crea o tria un grup');return}
   const its=[];for(const f of pdfs)its.push(await enqueueItem([f],null,f.name));
   if(!gemKey()){setSt('Falta la clau de Gemini: posa-la a Grups. El document queda en espera; també el pots entrar a mà.');return}
+  if(gemStop){setSt(SALDO);return}
   if(!online()){setSt(`Sense cobertura. ${pdfs.length>1?'Els PDF queden':'El PDF queda'} en espera i es llegirà sol quan torni.`);stOff=true;plan();return}
   if(pdfs.length===1&&!imgs.length&&!pages.length&&!openId){openId=its[0].id;setSt('Llegint el PDF… pot trigar mig minut',1)}
   pump()}
@@ -510,6 +511,7 @@ async function enqueue(){
   const its=[];for(let i=0;i<p.length;i+=16){const c=p.slice(i,i+16);its.push(await enqueueItem(c.map(x=>x.blob),c.map(x=>x.url)))}
   const it=its[0];
   if(!gemKey()){setSt('Falta la clau de Gemini: posa-la a Grups. El document queda en espera; també el pots entrar a mà.');return}
+  if(gemStop){setSt(SALDO);return}
   if(!online()){setSt('Sense cobertura. El document queda en espera i es llegirà sol quan torni.');stOff=true;plan();return}
   openId=its.length===1?it.id:null;setSt(p.length>1?`Llegint i agrupant ${p.length} fotos… pot trigar una mica`:'Llegint el document… pot trigar mig minut',1);lotSt=its.length>1;pump();
 }
@@ -571,6 +573,7 @@ async function readItem(it){
   }catch(e){
     list=null;
     if(e?.code==='nokey'){it.state='wait';it.next=0}
+    else if(e?.code==='saldo'){it.state='wait';it.next=0;gemStop=true}
     else if(e?.code==='key'){it.state='error';it.err='Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida')}
     else if(e?.code==='pdf'){it.state='error';it.err='No s\'ha pogut obrir el PDF. Potser té contrasenya o està malmès.'}
     else if(!online()){it.state='wait';it.next=0}
@@ -587,14 +590,15 @@ async function readItem(it){
   const name=made[0].out?.proveidor?': '+made[0].out.proveidor:'',many=made.length>1||lotSt,
     left=made.length-joined,txt=!list?'':left>1||(many&&!joined)?(made.length>1?`Les fotos s'han agrupat en ${left} documents. `:'Document llegit. ')+'Revisa\'ls a la llista.':joined?'Document llegit i unit amb un altre que ja era a la llista.':'Document llegit'+name+'. Ja el pots revisar.';
   if(mine){openId=null;
-    if(!list)setSt(it.state==='error'?it.err:'No hi ha prou cobertura. El document queda en espera i es tornarà a provar sol.');
+    if(!list)setSt(gemStop?SALDO:it.state==='error'?it.err:'No hi ha prou cobertura. El document queda en espera i es tornarà a provar sol.');
     else if(made.length===1&&alive.length===1&&!joined){setSt('');if(!draft&&view==='escanejar')openQ(alive[0].id);else toast(txt)}
     else setSt(txt)}
   else if(list){toast(txt);if(lotSt&&!queue.some(x=>x.state==='wait'||x.state==='reading')){lotSt=false;setSt('')}}
+  else if(gemStop)setSt(SALDO)
 }
 async function pump(){
-  if(working||!sample||!gemKey())return;working=true;clearTimeout(retryT);
-  try{for(;;){const now=Date.now(),it=online()&&queue.find(x=>x.state==='wait'&&(x.next||0)<=now);if(!it)break;await readItem(it)}}
+  if(working||!sample||!gemKey()||gemStop)return;working=true;clearTimeout(retryT);
+  try{for(;;){const now=Date.now(),it=online()&&!gemStop&&queue.find(x=>x.state==='wait'&&(x.next||0)<=now);if(!it)break;await readItem(it)}}
   finally{working=false;plan()}
 }
 function plan(){clearTimeout(retryT);const w=queue.filter(x=>x.state==='wait');if(!w.length)return;
@@ -603,7 +607,7 @@ function plan(){clearTimeout(retryT);const w=queue.filter(x=>x.state==='wait');i
 const fWhen=s=>{const d=new Date(s),h=d.toLocaleTimeString('ca-ES',{hour:'2-digit',minute:'2-digit'});
   return d.toDateString()===new Date().toDateString()?h:d.toLocaleDateString('ca-ES',{day:'numeric',month:'short'})+' '+h};
 function rQueue(){
-  const lab=it=>it.state==='wait'?(!gemKey()?'Falta la clau de Gemini':!online()?'Esperant cobertura':it.tries?'Es tornarà a provar':'A la cua'):it.state==='reading'?'Llegint…':it.state==='ready'?'Per revisar':'No s\'ha pogut llegir';
+  const lab=it=>it.state==='wait'?(!gemKey()?'Falta la clau de Gemini':gemStop?'Sense saldo a la clau':!online()?'Esperant cobertura':it.tries?'Es tornarà a provar':'A la cua'):it.state==='reading'?'Llegint…':it.state==='ready'?'Per revisar':'No s\'ha pogut llegir';
   $('#cua').innerHTML=queue.length?`<h3>En espera <span class="mute">· ${queue.length}</span></h3>`+
    (idb||!queue.some(x=>x.state!=='ready')?'':'<div class="warn">Aquest navegador no pot guardar els documents en espera. No tanquis l\'app fins que s\'hagin llegit.</div>')+
    queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,dup=it.state==='ready'?dupOf(o):null,
@@ -617,7 +621,7 @@ $('#cua').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.
   if(d.qo)openQ(it.id);
   else if(d.qs)separate(it);
   else if(d.qm)openManual(it);
-  else if(d.qr){it.state='wait';it.tries=0;it.next=0;it.err='';rQueue();qPut(it);if(online())pump();else plan()}
+  else if(d.qr){gemStop=false;it.state='wait';it.tries=0;it.next=0;it.err='';rQueue();qPut(it);if(online())pump();else plan()}
   else if(it.sure)qDel(it.id);
   else{it.sure=true;rQueue();setTimeout(()=>{it.sure=false;if(queue.includes(it))rQueue()},4000)}};
 const qFiles=it=>{draft._pages=(it.pages||[]).map((b,i)=>({blob:b,url:it.urls[i]}));draft._files=it.blobs.filter(isPdf).map(b=>({blob:b}))};
@@ -637,7 +641,7 @@ function rNet(){
   else if(stOff)setSt('');
 }
 addEventListener('online',()=>{rNet();pump()});addEventListener('offline',rNet);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){rNet();pump()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){gemStop=false;rNet();pump()}});
 
 $('#manual').onclick=()=>{draft=norm({tipus:'tiquet',data:today(),grup:cur,moneda:gdocs().at(-1)?.moneda});back='escanejar';rEdit();location.hash='revisar'};
 
@@ -874,6 +878,10 @@ const local=(()=>{
 /* ---------- lectura amb Gemini (la clau és de cada persona i no surt de l'aparell si no és cap a Google) ---------- */
 const GEM='https://generativelanguage.googleapis.com/v1beta/models/';
 function gemKey(){return(LS.get('dg_gem')||'').trim()}
+/* gemStop: Google ha dit que la clau no té saldo. Les lectures s'aturen fins que es canvia la clau, es toca «Torna-hi»
+   o es torna a l'app (potser després d'afegir-n'hi). */
+let gemStop=false;
+const SALDO='S\'ha acabat el saldo de la clau de Gemini. Afegeix-n\'hi a Google AI Studio o posa una altra clau a Grups. Els documents queden en espera.';
 let gemLite=false;
 async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
   const parts=[{text:'Imatges: '+o.images.length+'.'+(o.one?' Totes són pàgines d\'UN SOL document, en ordre: retorna un sol DOCUMENT.':'')}];let k=0;
@@ -881,6 +889,8 @@ async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
   const body=JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
   const call=async m=>{const r=await fetch(GEM+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body,signal:o.signal});
     const j=await r.json().catch(()=>null);
+    /* una clau de pagament per avançat sense saldo: no serveix de res tornar-hi fins que n'hi hagi */
+    if(!r.ok&&/credits? are depleted|prepay/i.test(j?.error?.message||''))throw{code:'saldo',message:j.error.message};
     if(!r.ok)throw{code:r.status===429?'rate_limited':r.status===404?'model':[400,401,403].includes(r.status)?'key':'api',message:j?.error?.message||'HTTP '+r.status};
     const t=(j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(!t)throw{code:'api',message:'resposta buida'};
     return JSON.parse(t.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,''))};
@@ -889,7 +899,7 @@ async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
   return call('gemini-3.5-flash-lite')}
 const rGem=()=>{$('#gemSt').textContent=gemKey()?'Desada':'Sense clau'};
 $('#gemK').value=gemKey();rGem();
-$('#gemK').oninput=e=>{LS.set('dg_gem',e.target.value.trim());rGem();rQueue();if(gemKey()){if(stOff===false&&!openId&&/clau de Gemini/.test($('#status').textContent))setSt('');pump()}};
+$('#gemK').oninput=e=>{gemStop=false;LS.set('dg_gem',e.target.value.trim());rGem();rQueue();if(gemKey()){if(stOff===false&&!openId&&/clau de Gemini/.test($('#status').textContent))setSt('');pump()}};
 
 /* NIF espanyol: DNI (8 xifres i lletra), NIE (X, Y o Z, 7 xifres i lletra) o NIF d'entitat (lletra, 7 xifres i
    control). true o false segons el caràcter de control; null si no té forma de NIF espanyol (pot ser d'un altre país).
@@ -984,7 +994,8 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
         /* una resposta sense establiment, total ni línies no és una lectura: es torna a provar */
         if(!nd.proveidor&&nd.total==null&&!nd.linies.length)throw{code:'buida'};
         neu=nd;ai=d}
-      catch(e){code=e?.code||'';err=code==='key'?'Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida'):code==='pdf'?'No s\'ha pogut obrir el PDF.':code==='pdflib'?'No s\'ha pogut carregar el lector de PDF.':code==='rate_limited'?'Gemini diu que hi ha massa lectures seguides.':code==='buida'?'La lectura ha tornat buida.':'No s\'ha pogut llegir'+(e?.message?': '+e.message:'.')}
+      catch(e){code=e?.code||'';err=code==='saldo'?SALDO.replace(' Els documents queden en espera.',''):code==='key'?'Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida'):code==='pdf'?'No s\'ha pogut obrir el PDF.':code==='pdflib'?'No s\'ha pogut carregar el lector de PDF.':code==='rate_limited'?'Gemini diu que hi ha massa lectures seguides.':code==='buida'?'La lectura ha tornat buida.':'No s\'ha pogut llegir'+(e?.message?': '+e.message:'.')}
+      if(code==='saldo')run.stop=true;
       if(neu||run.stop||code==='pdf')break;
       /* una petició rebutjada abans d'haver-ne llegit cap és cosa de la clau: no cal provar la resta */
       if(code==='key'){if(!chkRows.some(r=>r.neu))run.stop=true;break}
