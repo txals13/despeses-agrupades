@@ -28,6 +28,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 15 | Dos grups amb el mateix nom són un de sol: en importar una còpia, les despeses van al grup que ja té aquell nom, i els grups repetits que ja hi hagi s'uneixen sols | Fet | Comprovar (allà les despeses van per projecte) | pendent |
 | 16 | Documents únics: un fitxer idèntic a un de guardat, en espera o ja triat no es torna a afegir (empremta SHA-256, abans de gastar cap lectura); un document llegit amb el mateix número i establiment, o el mateix establiment, dia i import, surt com a «Repetit» a la llista d'espera i a la revisió, i per desar-lo cal confirmar-ho | Fet | Té «Treu la repetida» per fotos del mateix paper; comprovar què mira | pendent |
 | 17 | Esborrar un grup amb totes les seves despeses, fotos i PDF (amb confirmació que diu quantes se n'esborren), i «Esborra-ho tot» per buidar l'aparell | Fet | Comprovar | pendent |
+| 18 | Als resums, el mateix establiment escrit de maneres diferents compta com un de sol (sense majúscules, accents, signes ni «S.L.», o pel mateix NIF); es mostra el nom més escrit i les despeses no es toquen | Fet (Resum i preus de productes) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 

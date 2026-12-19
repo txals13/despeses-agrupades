@@ -799,11 +799,22 @@ function tbl(title,rows,curs,note){return`<div class="card"><h3>${esc(title)}</h
 const add=(o,k,c,n)=>{(o[k]??={})[c]=(o[k][c]||0)+n};
 const sorted=o=>Object.entries(o).sort((a,b)=>Math.max(...Object.values(b[1]))-Math.max(...Object.values(a[1])));
 function period(){const m=$('#mRes').value;return gdocs().filter(d=>!m||(d.data||'').startsWith(m))}
+/* El mateix establiment pot venir escrit de maneres diferents («Gros Mercat Olot», «GROS MERCAT OLOT», «Gros Mercat
+   Olot, S.L.»). Als resums compta com un de sol: mateix nom sense majúscules, accents, signes ni forma jurídica, o
+   mateix NIF. Es mostra la manera que més vegades s'ha escrit. Les despeses guardades no es toquen. */
+const estKey=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+  .replace(/ (s ?l ?u|s ?a ?u|s ?l ?l|s ?c ?c ?l|s ?c ?p|s ?l|s ?a|c ?b)$/,'').replace(/ /g,'');
+function estNames(l){const nif={},cnt={},lab={},up=s=>+(s===s.toUpperCase());
+  for(const d of l){const k=estKey(d.proveidor),f=sq(d.nif_proveidor);if(k&&f&&!nif[f])nif[f]=k}
+  const key=d=>{const f=sq(d.nif_proveidor);return(f&&nif[f])||estKey(d.proveidor)};
+  for(const d of l){const n=d.proveidor.trim();if(n){const c=cnt[key(d)]??={};c[n]=(c[n]||0)+1}}
+  for(const k in cnt)lab[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1]||up(a[0])-up(b[0])||a[0].localeCompare(b[0]))[0][0];
+  return d=>lab[key(d)]||'Sense nom'}
 function rRes(){fillM($('#mRes'),'Tot el grup');const l=period();$('#prodBox').hidden=true;
   if(!l.length){$('#res').innerHTML=`<div class="empty">${cur?'Sense despeses en aquest període.':'Crea un grup per començar.'}</div>`;return}
-  const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={};
+  const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={},en=estNames(docs);
   for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
-    add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;add(pay,d.pagat||'',c,t);add(est,d.proveidor||'Sense nom',c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
+    add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;add(pay,d.pagat||'',c,t);add(est,en(d),c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
     for(const x of d.linies)add(lcat,x.categoria||'Altres',c,x.total)}
   const one=curs.length===1?curs[0]:null,payRows=[...Object.keys(PAY),''].filter(k=>pay[k]).map(k=>[k?PAY[k]+(k==='personal'||k==='efectiu'?' · a retornar':''):'Sense indicar',pay[k]]);
   $('#res').innerHTML=(one?`<div class="kpi"><div>Total amb IVA<b class="num" style="text-align:left">${esc(money(tot[one],one))}</b></div><div>Base sense IVA<b class="num" style="text-align:left">${esc(money(base[one],one))}</b></div>
@@ -814,9 +825,9 @@ function rRes(){fillM($('#mRes'),'Tot el grup');const l=period();$('#prodBox').h
   $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
 $('#mRes').onchange=rRes;
 
-function rProd(){const q=$('#qp').value.toLowerCase().trim(),g={};
+function rProd(){const q=$('#qp').value.toLowerCase().trim(),g={},en=estNames(docs);
   for(const d of period().sort((a,b)=>(a.data||'').localeCompare(b.data||'')))for(const x of d.linies){if(!x.descripcio||x.total<=0)continue;
-    const k=x.descripcio.trim().toUpperCase()+'|'+d.proveidor;(g[k]??=({n:x.descripcio,p:d.proveidor,u:x.unitat,c:d.moneda,h:[],q:0})).h.push({d:d.data,pr:x.preu});g[k].q+=x.quantitat}
+    const p=en(d),k=x.descripcio.trim().toUpperCase()+'|'+p;(g[k]??=({n:x.descripcio,p,u:x.unitat,c:d.moneda,h:[],q:0})).h.push({d:d.data,pr:x.preu});g[k].q+=x.quantitat}
   const l=Object.values(g).filter(x=>!q||(x.n+' '+x.p).toLowerCase().includes(q)).sort((a,b)=>a.n.localeCompare(b.n));
   $('#prod').innerHTML=l.length?l.map(x=>{const a=x.h.at(-1),b=x.h.at(-2),ch=b&&b.pr?(a.pr-b.pr)/b.pr*100:null;
     return`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.p)}</td><td class="num">${esc(money(a.pr,x.c))}<br><span class="mute">${esc(fDate(a.d))}</span></td>
