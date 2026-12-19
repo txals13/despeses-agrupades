@@ -1,0 +1,72 @@
+# Despeses agrupades
+
+Aplicació web instal·lable (PWA) de despeses per grups. És també el banc de
+proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`).
+
+## Regles de treball
+
+- **Tot en català**: interfície, comentaris del codi, missatges de commit i
+  respostes a l'usuari.
+- **Cada millora nova s'anota a `MILLORES.md`** com a `pendent`. A Field
+  Service Log no s'hi toca res fins que l'usuari ho decideix.
+- **Un commit per canvi**, amb un missatge que digui què fa i per què.
+- No hi ha pas de compilació ni dependències: s'edita `index.html` directament.
+- El que es diu de Field Service Log a `MILLORES.md` surt del seu manual; on hi
+  diu «comprovar», no s'ha mirat el codi.
+
+## Com és
+
+- `index.html`: tota l'app. Un sol `<script>` dins d'un bloc `{ }`, sense
+  mòduls. Seccions marcades amb `/* ---------- nom ---------- */`.
+- `sw.js`: service worker, xarxa primer amb 3 s i còpia local si no arriba.
+  `lib/` i les fonts es serveixen de la còpia local.
+- `lib/pdfjs-3.11.174/`: pdf.js. El segon script (`pdf.worker.min.js`) es
+  carrega a la mateixa pàgina perquè no calgui un Worker.
+- `manifest.webmanifest`, `icon-*.png`: instal·lació.
+
+## Dades (tot a l'aparell)
+
+- IndexedDB `despeses-agrupades`: magatzem `kv` (claus `docs/<id>` i
+  `grups/<id>`) i `blobs` (fotos i PDF). L'objecte `local` hi dona la forma
+  `db.doc(camí).set/update/delete` i `db.collection(nom).onSnapshot`.
+- IndexedDB `despeses-cua`: documents que esperen lectura o revisió.
+- `localStorage`: `dg_cur` (grup triat), `dg_gem` (clau de Gemini), `dg_card`
+  (4 xifres de la targeta d'empresa).
+- Una despesa: `id, grup, proveidor, nif_proveidor, tipus, numero, albara,
+  data, hora, categoria, concepte, moneda, pagat, targeta, linies[], iva[],
+  base, quota, total, notes, imgs[], pdfs[], creat, actualitzat`. `norm()` és
+  l'únic lloc on es defineix la forma.
+- El total i l'IVA impresos manen; les línies són el detall i poden no
+  quadrar-hi (`calc()` ho avisa, no ho corregeix).
+
+## Lectura
+
+- `gemini()` crida `generateContent` amb la clau a la URL (amb capçaleres
+  pròpies el navegador falla al preflight). Prova `gemini-3.5-flash` i, si la
+  clau no el té, `gemini-3.5-flash-lite`.
+- Una lectura rep totes les fotos del lot, numerades, i torna
+  `{"documents":[{pagines:[…], …}]}`. `splitItem()` parteix el lot en una
+  entrada per document i `autoMerge()` uneix les entrades que són el mateix
+  document (`sameDoc()`: mateix número i establiment, o rebut i comprovant de
+  targeta del mateix dia i import).
+- Sense clau o sense cobertura el document espera a la cua; «A mà» l'obre per
+  escriure'l.
+
+## Provar
+
+```bash
+python -m http.server 8080
+```
+
+i obrir `http://localhost:8080`. Obrir `index.html` com a fitxer no serveix
+(el service worker i IndexedDB volen http). Les proves fetes fins ara han estat
+amb un navegador automatitzat i respostes simulades de Gemini: **la lectura
+amb una clau real i la instal·lació en un telèfon no s'han provat**.
+
+## Pendent
+
+- Publicar a GitHub Pages (`txals13/despeses-agrupades`, branca `main`, arrel).
+- Botó «Separa» per desfer una unió equivocada.
+- Hi ha una altra versió de l'app com a artifact dins de Claude («Despeses
+  agrupades»), amb les dades al núvol de Claude. Va per darrere d'aquesta: no
+  té l'agrupació automàtica.
