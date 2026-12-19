@@ -1,0 +1,43 @@
+# Millores per valorar a Field Service Log
+
+Aquesta app fa de banc de proves del mòdul de Despeses de Field Service Log.
+Aquí s'anota cada cosa que surt aquí i que potser val la pena portar-hi. No
+s'implementa res a Field Service Log fins que es decideix.
+
+**Decisió**: `pendent`, `sí`, `no` o `fet` (amb la data).
+
+La columna «A Field Service Log» diu el que se'n sap pel manual
+(`manual.html`, capítol 12); on diu «comprovar», no s'ha mirat el codi.
+
+| # | Millora | Aquí | A Field Service Log | Decisió |
+|---|---------|------|---------------------|---------|
+| 1 | Detall de línies de producte en factures i albarans, amb categoria per línia | Fet | No hi és: només «concepte» | pendent |
+| 2 | Evolució de preus per producte i establiment | Fet (al Resum) | No hi és | pendent |
+| 3 | Avís quan base + IVA no sumen el total, o les línies no sumen el total | Fet | Comprovar | pendent |
+| 4 | Avís de document repetit pel mateix establiment i número, encara que sigui en un altre grup | Fet | Té «Treu la repetida» per fotos del mateix paper; comprovar si mira el número | pendent |
+| 5 | Forma de pagament «Transferència o rebut bancari» | Fet | Només targeta d'empresa, personal i efectiu | pendent |
+| 6 | Si un document no es pot pujar en desar, no es desa a mitges: «Torna a provar» o «Desa sense el document» | Fet | Comprovar (allà la pujada a Drive va en una cua a part) | pendent |
+| 7 | Reintents limitats de lectura (3) i botó «A mà» per escriure la despesa amb el document adjunt | Fet | El tiquet espera i es llegeix sol; comprovar si hi ha límit | pendent |
+| 8 | PDF llargs: es llegeixen les 7 primeres pàgines i les 3 últimes | Fet | Gemini llegeix el PDF sencer | no cal |
+| 9 | Còpia de seguretat en un sol `.json` amb fotos i PDF, i importació sense duplicar | Fet | Les dades van a Drive i al ZIP del projecte | pendent |
+| 10 | Resum per establiment | Fet | El resum és per categoria i forma de pagament | pendent |
+| 11 | Exportació a CSV (despeses i línies) | Fet | Té Excel, més complet | no cal |
+
+## Què té Field Service Log que aquí no hi és
+
+Per si es decideix al revés, portar-ho cap aquí:
+
+- Unir el rebut amb el comprovant de la targeta, i els avisos «FALTA COMPROVANT» / «FALTA REBUT».
+- Girar i retallar la foto del tiquet.
+- Fotos de documentació que no es llegeixen.
+- Excel de despeses i el full de despeses de l'empresa.
+- Numeració de les despeses i noms de fitxer amb el número de projecte.
+- Sincronització entre aparells amb Google Drive.
+- Tres idiomes.
+
+## Notes
+
+- 2026-12-19. Primera versió. En importar la còpia de Compres del bar, les
+  línies de 31 de les 35 factures no sumaven el total imprès. Abans de portar
+  el detall de línies (millora 1) a Field Service Log, cal veure si la lectura
+  amb Gemini les treu bé en factures llargues.
