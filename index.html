@@ -732,7 +732,7 @@ function rEdit(){
   const d=draft,saved=docs.some(x=>x.id===d.id),v=x=>x==null?'':esc(x);
   const th=(d._pages||[]).map(p=>`<img src="${p.url}" alt="">`).join('')+d.imgs.map(id=>`<img data-blob="${esc(id)}" alt="">`).join('')
    +d.pdfs.map(id=>`<a data-blob="${esc(id)}" target="_blank" rel="noopener">Obre el PDF</a>`).join('');
-  $('#edit').innerHTML=`<h2 style="font-size:32px;margin:4px 0 12px">${saved?'Despesa guardada':'Revisa i desa'}</h2>
+  $('#edit').innerHTML=`${saved?'<button class="ghost" id="backB" style="margin-bottom:8px">← Torna</button>':''}<h2 style="font-size:32px;margin:4px 0 12px">${saved?'Despesa guardada':'Revisa i desa'}</h2>
   ${th?`<div class="thumbs" style="margin-bottom:12px">${th}</div>`:''}
   <div class="card"><div class="grid">
    <div class="full"><label>Establiment</label><input data-h="proveidor" value="${esc(d.proveidor)}" list="provs"></div>
@@ -787,6 +787,9 @@ $('#edit').addEventListener('click',async e=>{
   const t=e.target;
   if(t.dataset.del!=null){draft.linies.splice(+t.dataset.del,1);rEdit()}
   else if(t.id==='addL'){draft.linies.push(norm({linies:[{iva:21,categoria:draft.categoria}]}).linies[0]);rEdit();const ins=document.querySelectorAll('.ln [data-k=descripcio]');ins[ins.length-1]?.focus()}
+  else if(t.id==='backB'){const o=docs.find(x=>x.id===draft.id),same=o&&JSON.stringify(norm(draft))===JSON.stringify(norm(o));
+    /* torna d'on es venia sense desar; si s'ha canviat alguna cosa, ho demana dues vegades */
+    if(same||t.dataset.sure){draft=null;snap();location.hash=back}else{t.dataset.sure=1;t.textContent='Hi ha canvis sense desar. Toca de nou per sortir'}}
   else if(t.id==='cancel'){const q=draft._q;draft=null;snap();if(q)qDel(q);location.hash=back}
   else if(t.id==='delD'){if(t.dataset.sure){const gone=[...draft.imgs,...draft.pdfs];await db.doc('docs/'+draft.id).delete().then(()=>gone.forEach(id=>assets.delete(id).catch(()=>{})),()=>toast('No s\'ha pogut esborrar'));draft=null;snap();location.hash='documents';toast('Despesa esborrada')}else{t.dataset.sure=1;t.textContent='Segur? Toca de nou'}}
   else if(t.id==='save')save(t);
