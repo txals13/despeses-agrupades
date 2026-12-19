@@ -46,6 +46,17 @@ Per si es decideix al revés, portar-ho cap aquí:
 
 ## Notes
 
+- 2026-12-19. Les mateixes 37 factures, llegides per Claude a partir de les
+  fotos de la còpia i comprovades amb un script (unitats × preu = total de
+  cada línia, les línies de cada tipus d'IVA sumen la base de la taula del peu,
+  base + IVA = total): 36 quadren del tot i a l'altra li falta una pàgina a les
+  fotos. Coses que val la pena saber per a la lectura de l'app: el NIF del
+  majorista només surt en lletra petita i vertical al marge, i el «NIF/CIF»
+  gran és el del client (d'aquí els NIF mal llegits); les fotos d'una factura
+  solen venir desordenades (pàgina 2, 3, 1); una línia pot quedar partida entre
+  dos fulls; i «Aplicació de Promocions» i l'impost de begudes ensucrades del
+  peu són informatius, ja inclosos a les línies. Aquesta comprovació per
+  tipus d'IVA contra la taula del peu és més fina que la que fa l'app.
 - 2026-12-19. Primera prova amb una clau de Gemini real: «Comprova la lectura»
   sobre 37 factures llargues d'un mateix majorista (d'1 a 62 línies), còpia de
   Compres del bar. De les 34 que han tornat dades, les línies sumen el total
