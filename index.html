@@ -27,6 +27,7 @@ input[readonly]{opacity:.7}
 .wrap{max-width:760px;margin:0 auto;padding:16px}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .mute{color:var(--mute);font-size:14px}
+a{color:var(--pool2)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 
@@ -175,10 +176,10 @@ tr:last-child td{border-bottom:0}
   <p class="mute" style="margin:12px 0 0">Per recuperar-la, o per portar-hi les dades de Compres del bar, tria el fitxer .json. Si tornes a triar el mateix fitxer, no es duplica res.</p>
   <div class="inl"><input id="impNom" value="Importades" aria-label="Nom del grup per als documents sense grup" maxlength="60"><label class="fbtn">Tria el fitxer<input type="file" id="impF" accept=".json,application/json" hidden></label></div>
   <p id="impSt" style="margin:8px 0 0" role="status"></p></div>
- <p class="mute" style="text-align:center">Despeses agrupades · versió 1</p>
  <div class="card"><h3>Targeta d'empresa</h3>
   <p class="mute" style="margin:0">Escriu-ne les 4 últimes xifres. Quan un tiquet porti la targeta, l'app triarà sola si és la d'empresa o una de personal. Es desa només en aquest aparell.</p>
   <div class="inl"><input id="card4" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Últimes 4 xifres de la targeta d'empresa"><span></span></div></div>
+ <p class="mute" style="text-align:center">Despeses agrupades · versió 1</p>
 </section>
 </main>
 
