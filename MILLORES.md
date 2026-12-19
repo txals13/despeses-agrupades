@@ -42,6 +42,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 29 | Botó «Torna» a la despesa guardada: porta d'on es venia (llista, resum o fitxa) i, si hi ha canvis sense desar, ho demana dues vegades | Fet | Comprovar | pendent |
 | 30 | Visor de fotos: tocar una miniatura de la despesa l'obre a pantalla completa, amb zoom (dos dits, roda, doble toc o botons), arrossegar quan hi ha zoom i pas d'una foto a l'altra | Fet (els gestos, només amb esdeveniments simulats; falta un telèfon de veritat) | Comprovar | pendent |
 | 31 | La llista de despeses es pot ordenar: per data (noves o antigues primer), import, establiment, categoria, número de document o últimes entrades; l'ordre triat es recorda a l'aparell | Fet | Comprovar | pendent |
+| 32 | Les fotos es guarden dretes: la lectura diu quants graus cal girar cada pàgina perquè el text es llegeixi dret (`girs`) i l'app la gira abans de desar-la; al visor hi ha un botó per girar a mà una foto 90 graus, també d'una despesa ja guardada | Fet (el gir automàtic, amb una resposta simulada; falta veure si Gemini l'encerta) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
