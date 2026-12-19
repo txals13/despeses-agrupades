@@ -136,6 +136,9 @@ th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-botto
 td{border-bottom:1px solid var(--line);padding:8px 4px;vertical-align:top}
 tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .hs{all:unset;cursor:pointer;padding:8px 0;display:inline-block}
+.lk{all:unset;cursor:pointer;text-decoration:underline dotted var(--mute);text-underline-offset:4px}
+.lk:focus-visible{outline:2px solid var(--pool2);outline-offset:2px;border-radius:4px}
+tr[data-open]{cursor:pointer}
 .hs:focus-visible{outline:2px solid var(--pool2);outline-offset:2px;border-radius:4px}
 th[aria-sort] .hs{color:var(--ink);font-weight:700}
 tr.sec td{font-size:13px;color:var(--mute);padding-top:14px}
@@ -150,6 +153,7 @@ tr:last-child td{border-bottom:0}
  <div class="tools"><select id="mRes" aria-label="Període"></select><button class="ghost" id="csv">Exporta CSV</button></div>
  <div class="filt" id="rng" hidden><label class="mute">Des del<input type="date" id="dFrom"></label><label class="mute">Fins al<input type="date" id="dTo"></label></div>
  <div class="filt" id="filt" hidden><select id="fEst" aria-label="Filtra per establiment"></select><select id="fCat" aria-label="Filtra per categoria"></select><select id="fPay" aria-label="Filtra per forma de pagament"></select><button class="ghost" id="fClr" hidden>Treu els filtres</button></div>
+ <div id="fitxa" hidden></div>
  <div id="res"></div>
  <div id="prodBox" hidden>
   <div class="card"><h3>Productes</h3>
@@ -269,7 +273,7 @@ const refresh=()=>{rHead();if(view!=='revisar')show(view,1)};
 /* ---------- grups ---------- */
 function pickCur(){if(grups.some(g=>g.id===cur))return;
   const g=[...grups].sort((a,b)=>(!!a.tancat-!!b.tancat)||String(b.creat).localeCompare(String(a.creat)))[0];cur=g?g.id:'';if(cur)LS.set('dg_cur',cur)}
-function setCur(id){cur=id;LS.set('dg_cur',id);refresh()}
+function setCur(id){cur=id;fit=null;LS.set('dg_cur',id);refresh()}
 function rHead(){const s=$('#gSel'),l=[...grups].sort((a,b)=>(!!a.tancat-!!b.tancat)||a.nom.localeCompare(b.nom));
   s.innerHTML=(l.length?'':'<option value="">Cap grup encara</option>')+l.map(g=>`<option value="${esc(g.id)}"${g.id===cur?' selected':''}>${esc(g.nom)}${g.tancat?' (tancat)':''}</option>`).join('')+'<option value="+">＋ Nou grup…</option>';
   if(!l.length)s.value=''}
@@ -806,10 +810,10 @@ async function save(btn,noImg){
   }
   delete d._pages;delete d._files;delete d._q;delete d._auto;d.actualitzat=new Date().toISOString();
   try{await db.doc('docs/'+d.id).set(d);toast('Guardat: '+d.proveidor+' · '+money(docTotal(d),d.moneda));draft=null;snap();if(q)qDel(q);
-    if(d.grup!==cur)setCur(d.grup);location.hash=back==='documents'?'documents':'escanejar'}
+    if(d.grup!==cur)setCur(d.grup);location.hash=back==='documents'||back==='resum'?back:'escanejar'}
   catch(e){btn.disabled=false;btn.textContent='Torna a provar';toast(online()?'No s\'ha pogut guardar':'Sense cobertura. Torna a provar quan n\'hi hagi; la despesa no es perd.')}
 }
-const open=id=>{const d=docs.find(x=>x.id===id);if(!d)return;draft=norm(JSON.parse(JSON.stringify(d)));back=view==='documents'?'documents':'escanejar';rEdit();location.hash='revisar'};
+const open=id=>{const d=docs.find(x=>x.id===id);if(!d)return;draft=norm(JSON.parse(JSON.stringify(d)));back=view==='documents'||view==='resum'?view:'escanejar';rEdit();location.hash='revisar'};
 
 /* ---------- llistes ---------- */
 const docTotal=d=>d.total??calc(d).amb??0;
@@ -844,7 +848,7 @@ function tbl(title,rows,curs,note,id,head){const out=[];let run=[];const flush=(
  for(const r of rows){if(r[2]==='sec'||r[2]==='tot'){flush();out.push(r)}else run.push(r)}flush();rows=out;
  return`<div class="card"><h3>${esc(title)}</h3>${note?`<p class="mute" style="margin:0">${esc(note)}</p>`:''}<div class="scroll"><table>
  <thead><tr>${hs(id,0,head)}${curs.map((c,j)=>hs(id,j+1,curs.length>1?c:'Import',1)).join('')}</tr></thead><tbody>
- ${rows.map(([k,v,cl])=>cl==='sec'?`<tr class="sec"><td colspan="${curs.length+1}">${esc(k)}</td></tr>`:`<tr class="${cl||''}"><td>${esc(k)}</td>${curs.map(c=>`<td class="num">${v[c]!=null?esc(money(v[c],c)):''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+ ${rows.map(([k,v,cl,f])=>cl==='sec'?`<tr class="sec"><td colspan="${curs.length+1}">${esc(k)}</td></tr>`:`<tr class="${cl||''}"><td>${f?`<button class="lk" data-fit="${esc(f)}">${esc(k)}</button>`:esc(k)}</td>${curs.map(c=>`<td class="num">${v[c]!=null?esc(money(v[c],c)):''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 const add=(o,k,c,n)=>{(o[k]??={})[c]=(o[k][c]||0)+n};
 const sorted=o=>Object.entries(o).sort((a,b)=>Math.max(...Object.values(b[1]))-Math.max(...Object.values(a[1])));
 /* Filtres del resum. Mes, establiment, categoria i forma de pagament trien despeses; la cerca i la categoria de producte
@@ -882,23 +886,57 @@ function estNames(l){const nif={},cnt={},lab={},up=s=>+(s===s.toUpperCase());
   for(const d of l){const n=d.proveidor.trim();if(n){const c=cnt[key(d)]??={};c[n]=(c[n]||0)+1}}
   for(const k in cnt)lab[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1]||up(a[0])-up(b[0])||a[0].localeCompare(b[0]))[0][0];
   return d=>lab[key(d)]||'Sense nom'}
-function rRes(){fillPer();rFilt();const l=period();$('#prodBox').hidden=true;
+function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}const l=period();$('#prodBox').hidden=true;
   if(!l.length){$('#res').innerHTML=`<div class="empty">${cur?(monthDocs().length?'Cap despesa amb aquests filtres.':'Sense despeses en aquest període.'):'Crea un grup per començar.'}</div>`;return}
   const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={},en=estNames(docs);
   for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
     add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;for(const[p,x]of paySplit(d,t))add(pay,p,c,x);add(est,en(d),c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
     for(const x of d.linies)add(lcat,x.categoria||'Altres',c,x.total)}
-  const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:'')+(p==='personal'||p==='efectiu'?' · a retornar':''):'Sense indicar',pay[k]]});
+  const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:'')+(p==='personal'||p==='efectiu'?' · a retornar':''):'Sense indicar',pay[k],'','pay:'+(k||'-')]});
   $('#res').innerHTML=(one?`<div class="kpi"><div>Total amb IVA<b class="num" style="text-align:left">${esc(money(tot[one],one))}</b></div><div>Base sense IVA<b class="num" style="text-align:left">${esc(money(base[one],one))}</b></div>
    <div>IVA<b class="num" style="text-align:left">${esc(money(tot[one]-base[one],one))}</b></div><div>Despeses<b>${l.length}</b></div></div>`:'')
-   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
-   +tbl('Per establiment',sorted(est).slice(0,15),curs,'','re','Establiment')
-   +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
+   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v,'','cat:'+k]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
+   +tbl('Per establiment',sorted(est).slice(0,15).map(([k,v])=>[k,v,'','est:'+k]),curs,'','re','Establiment')
+   +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat).map(([k,v])=>[k,v,'','lcat:'+k]),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
   $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
 for(const s of['#mRes','#fEst','#fCat','#fPay','#dFrom','#dTo'])$(s).onchange=rRes;
 $('#fClr').onclick=()=>{for(const s of['#fEst','#fCat','#fPay'])$(s).value='';rRes()};
 $('#v-resum').addEventListener('click',e=>{const b=e.target.closest('[data-srt]');if(!b)return;const k=b.dataset.srt,[id,i,n]=k.split(':'),s=srt[id];
   srt[id]=s&&s.c===+i?{c:+i,d:-s.d}:{c:+i,d:n?-1:1};rRes();$(`[data-srt="${k}"]`)?.focus()});
+
+/* Fitxa: en tocar un producte, una categoria, un establiment o una forma de pagament al resum, es veuen els seus moviments
+   dins del període i els filtres que hi ha posats. fit={t:'prod'|'lcat'|'cat'|'est'|'pay',k:clau}. D'un producte o d'una
+   categoria de producte surten les línies; de la resta, les despeses. Tocar un moviment obre la despesa. */
+let fit=null,fitY=0;
+const pKey=s=>String(s??'').trim().toUpperCase();
+function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));$('#res').innerHTML='';$('#prodBox').hidden=true;
+  const top=(kind,tit)=>`<button class="ghost" id="fitBack" style="width:100%;margin-bottom:12px">← Torna al resum</button><p class="mute" style="margin:0">${esc(kind)} · segons el període i els filtres de dalt</p><h2 style="margin:0 0 10px">${esc(tit)}</h2>`;
+  if(t==='prod'||t==='lcat'){const L=[];
+    for(const d of l)for(const x of d.linies)if(x.descripcio&&(t==='prod'?pKey(x.descripcio)===k:(x.categoria||'Altres')===k))L.push({d,x,p:en(d)});
+    const name=t==='prod'?(L[0]?.x.descripcio.trim()||k):k;
+    if(!L.length){box.innerHTML=top(t==='prod'?'Producte':'Categoria de producte',name)+'<div class="empty">Cap moviment amb aquest període i aquests filtres.</div>';return}
+    const sum={},one=new Set(L.map(r=>r.d.moneda)).size===1?L[0].d.moneda:null;let q=0;for(const{d,x}of L){sum[d.moneda]=(sum[d.moneda]||0)+num(x.total);q+=x.quantitat}
+    const nd=new Set(L.map(r=>r.d.id)).size,pr=L.map(r=>r.x.preu).filter(v=>v>0),dates=L.map(r=>r.d.data).filter(Boolean).sort();
+    let h=top(t==='prod'?'Producte':'Categoria de producte',name)+`<div class="kpi"><div>Total sense IVA<b class="num" style="text-align:left">${esc(totTxt(sum))}</b></div><div>${nd===1?'Despesa':'Despeses'}<b>${nd}</b></div>`
+      +(t==='prod'?`<div>Comprat<b>${esc(fx(q))} ${esc(L[0].x.unitat)}</b></div><div>Preu mitjà s/IVA<b>${one&&q?esc(money(sum[one]/q,one)):'—'}</b></div>
+       <div>Últim preu<b>${one?esc(money(L[0].x.preu,one)):'—'}</b></div><div>Mínim – màxim<b style="font-size:22px">${one&&pr.length?esc(money(Math.min(...pr),one)+' – '+money(Math.max(...pr),one)):'—'}</b></div>`
+       :`<div>Productes<b>${new Set(L.map(r=>pKey(r.x.descripcio))).size}</b></div><div>Línies<b>${L.length}</b></div>`)+'</div>'
+      +(dates.length?`<p class="mute" style="margin:0 0 12px">Del ${esc(fDate(dates[0]))} al ${esc(fDate(dates.at(-1)))}</p>`:'');
+    if(t==='lcat'){const g={};for(const{d,x}of L){const o=g[pKey(x.descripcio)+'|'+d.moneda]??=({n:x.descripcio.trim(),c:d.moneda,u:x.unitat,q:0,s:0});o.q+=x.quantitat;o.s+=num(x.total)}
+      const P=srtBy('fp',Object.values(g).sort((a,b)=>b.s-a.s),(x,c)=>[x.n,x.q,x.s][c]);
+      h+=`<div class="card"><h3>Productes</h3><div class="scroll"><table><thead><tr>${hs('fp',0,'Producte')}${hs('fp',1,'Comprat',1)}${hs('fp',2,'Total s/IVA',1)}</tr></thead><tbody>
+       ${P.map(x=>`<tr><td><button class="lk" data-fit="prod:${esc(pKey(x.n))}"><b>${esc(x.n)}</b></button></td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td><td class="num">${esc(money(x.s,x.c))}</td></tr>`).join('')}</tbody></table></div></div>`}
+    const M=srtBy('fm',L,(r,c)=>[r.d.data,t==='prod'?r.p:r.x.descripcio,r.x.quantitat,r.x.preu,num(r.x.total)][c]),N=60,show=fit.all?M:M.slice(0,N);
+    h+=`<div class="card"><h3>Moviments</h3><p class="mute" style="margin:0">Toca una fila per obrir la despesa.</p><div class="scroll"><table><thead><tr>${hs('fm',0,'Data')}${hs('fm',1,t==='prod'?'Establiment':'Producte')}${hs('fm',2,'Quantitat',1)}${hs('fm',3,'Preu s/IVA',1)}${hs('fm',4,'Total s/IVA',1)}</tr></thead><tbody>
+     ${show.map(({d,x,p})=>`<tr data-open="${esc(d.id)}"><td>${esc(fDate(d.data))}</td><td>${esc(t==='prod'?p:x.descripcio)}</td><td class="num">${esc(fx(x.quantitat))} ${esc(x.unitat)}</td><td class="num">${esc(money(x.preu,d.moneda))}</td><td class="num">${esc(money(x.total,d.moneda))}</td></tr>`).join('')}</tbody></table></div>
+     ${M.length>N&&!fit.all?`<button class="ghost" id="fitMore" style="width:100%;margin-top:8px">Mostra'ls tots (${M.length})</button>`:''}</div>`;
+    box.innerHTML=h;return}
+  const D=l.filter(d=>t==='cat'?catOf(d)===k:t==='est'?en(d)===k:payKeys(d).includes(k)),tit=t==='pay'?payLab(k==='-'?'':k):k;
+  box.innerHTML=top(t==='cat'?'Categoria':t==='est'?'Establiment':'Forma de pagament',tit)+(D.length?`<p class="mute">${D.length} ${D.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(D)))}${t==='pay'&&D.some(d=>cashOf(d))?' · les pagades a mitges hi surten senceres':''}</p>`+D.map(docCard).join(''):'<div class="empty">Cap despesa amb aquest període i aquests filtres.</div>')}
+$('#v-resum').addEventListener('click',e=>{const f=e.target.closest('[data-fit]'),id=e.target.id;
+  if(f){const v=f.dataset.fit,i=v.indexOf(':');if(!fit)fitY=scrollY;fit={t:v.slice(0,i),k:v.slice(i+1)};rRes();scrollTo(0,0)}
+  else if(id==='fitBack'){fit=null;rRes();scrollTo(0,fitY)}
+  else if(id==='fitMore'){fit.all=true;rRes()}});
 
 /* línies de les despeses filtrades que passen la cerca i la categoria de producte: [{d, x, p (establiment)}] */
 function pLines(){const q=$('#qp').value.toLowerCase().trim(),lc=$('#fLcat').value,en=estNames(docs),out=[];
@@ -914,13 +952,13 @@ function rProd(){fSel($('#fLcat'),'Totes les categories de producte',[...new Set
   const T=srtBy('pt',Object.values(t).sort((a,b)=>b.s-a.s||a.n.localeCompare(b.n)),(x,c)=>[x.n,x.q,x.s][c]),N=25,show=prodAll?T:T.slice(0,N);
   $('#prodTH').innerHTML=`<tr>${hs('pt',0,'Producte')}${hs('pt',1,'Comprat',1)}${hs('pt',2,'Total s/IVA',1)}</tr>`;
   $('#prodSum').textContent=T.length?`${T.length} ${T.length===1?'producte':'productes'} · ${totTxt(sum)} sense IVA`:'';
-  $('#prodT').innerHTML=show.length?show.map(x=>`<tr><td><b>${esc(x.n)}</b></td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td><td class="num">${esc(money(x.s,x.c))}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Cap producte coincideix.</td></tr>';
+  $('#prodT').innerHTML=show.length?show.map(x=>`<tr><td><button class="lk" data-fit="prod:${esc(pKey(x.n))}"><b>${esc(x.n)}</b></button></td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td><td class="num">${esc(money(x.s,x.c))}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Cap producte coincideix.</td></tr>';
   $('#prodMore').hidden=T.length<=N;$('#prodMore').textContent=prodAll?`Mostra només els ${N} primers`:`Mostra'ls tots (${T.length})`;
   const chg=x=>{const a=x.h.at(-1),b=x.h.at(-2);return b&&b.pr?(a.pr-b.pr)/b.pr*100:null};
   const l=srtBy('pp',Object.values(g).sort((a,b)=>a.n.localeCompare(b.n)),(x,c)=>[x.n,x.p,x.h.at(-1).pr,chg(x),x.q][c]);
   $('#prodH').innerHTML=`<tr>${hs('pp',0,'Producte')}${hs('pp',1,'Establiment')}${hs('pp',2,'Últim preu',1)}${hs('pp',3,'Canvi',1)}${hs('pp',4,'Comprat',1)}</tr>`;
   $('#prod').innerHTML=l.length?l.map(x=>{const a=x.h.at(-1),b=x.h.at(-2),ch=b&&b.pr?(a.pr-b.pr)/b.pr*100:null;
-    return`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.p)}</td><td class="num">${esc(money(a.pr,x.c))}<br><span class="mute">${esc(fDate(a.d))}</span></td>
+    return`<tr><td><button class="lk" data-fit="prod:${esc(pKey(x.n))}"><b>${esc(x.n)}</b></button></td><td>${esc(x.p)}</td><td class="num">${esc(money(a.pr,x.c))}<br><span class="mute">${esc(fDate(a.d))}</span></td>
     <td class="num ${ch>0.5?'up':ch<-0.5?'dn':''}">${ch==null?'—':(ch>0?'+':'')+fx(ch,1)+'%'}</td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td></tr>`}).join(''):'<tr><td colspan="5" class="empty">Cap producte coincideix.</td></tr>'}
 $('#qp').oninput=rProd;$('#fLcat').onchange=rProd;$('#prodMore').onclick=()=>{prodAll=!prodAll;rProd()};
 

@@ -38,6 +38,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 25 | Filtres al resum: a més del mes, per establiment, categoria i forma de pagament (tot el resum i les exportacions CSV els segueixen), i una taula de totals per producte (quantitat i import sense IVA, de més a menys) amb cerca i filtre per categoria de producte | Fet | Comprovar | pendent |
 | 26 | Període del resum: a més de tot el grup o un mes, es pot triar un any, un trimestre o un interval entre dues dates; es combina amb els altres filtres i les exportacions CSV el segueixen | Fet | Comprovar | pendent |
 | 27 | Les taules del resum s'ordenen tocant la capçalera de la columna (textos de la A a la Z, números de més a menys; un segon toc ho gira); les files de secció i de total no es mouen | Fet | Comprovar | pendent |
+| 28 | Fitxa de moviments: tocar un producte, una categoria de producte, una categoria, un establiment o una forma de pagament al resum n'obre la fitxa dins del període i els filtres posats. D'un producte: total, quantitat, preu mitjà, últim, mínim i màxim, i les línies on surt; d'una categoria de producte, els seus productes i línies; de la resta, les despeses. Tocar un moviment obre la despesa | Fet | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
