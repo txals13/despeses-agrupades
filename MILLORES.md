@@ -39,6 +39,8 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 26 | Període del resum: a més de tot el grup o un mes, es pot triar un any, un trimestre o un interval entre dues dates; es combina amb els altres filtres i les exportacions CSV el segueixen | Fet | Comprovar | pendent |
 | 27 | Les taules del resum s'ordenen tocant la capçalera de la columna (textos de la A a la Z, números de més a menys; un segon toc ho gira); les files de secció i de total no es mouen | Fet | Comprovar | pendent |
 | 28 | Fitxa de moviments: tocar un producte, una categoria de producte, una categoria, un establiment o una forma de pagament al resum n'obre la fitxa dins del període i els filtres posats. D'un producte: total, quantitat, preu mitjà, últim, mínim i màxim, i les línies on surt; d'una categoria de producte, els seus productes i línies; de la resta, les despeses. Tocar un moviment obre la despesa | Fet | Comprovar | pendent |
+| 29 | Botó «Torna» a la despesa guardada: porta d'on es venia (llista, resum o fitxa) i, si hi ha canvis sense desar, ho demana dues vegades | Fet | Comprovar | pendent |
+| 30 | Visor de fotos: tocar una miniatura de la despesa l'obre a pantalla completa, amb zoom (dos dits, roda, doble toc o botons), arrossegar quan hi ha zoom i pas d'una foto a l'altra | Fet (els gestos, només amb esdeveniments simulats; falta un telèfon de veritat) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
