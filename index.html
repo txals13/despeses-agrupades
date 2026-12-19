@@ -931,19 +931,28 @@ function rCmp(){const box=$('#chkOut');if(!chkRows.length){box.innerHTML='';retu
      return`<div style="border-top:1px solid var(--line);padding:8px 0">${head}<br><span class="mute">Línies quadren: ${yn(a.lin)} → ${yn(b.lin)} (${o.linies.length} → ${r.neu.linies.length} línies) · Base + IVA: ${yn(a.biv)} → ${yn(b.biv)}</span>
       ${c.length?c.map(x=>`<br>${x.lab}: ${esc(chkVal(x.a))} → ${esc(chkVal(x.b))}${x.r==='nou'?' <span class="mute">(nou)</span>':''}${x.lab==='NIF'&&nifOk(x.b)===false?' <span class="up">(el nou no és un NIF vàlid)</span>':''}`).join(''):'<br><span class="good">Tots els camps coincideixen</span>'}
       ${r.neu.notes?`<br><span class="mute">Nota de la lectura: ${esc(r.neu.notes)}</span>`:''}</div>`}).join('')}
-   ${chkRun?'':`${(n=>n?`<p class="mute" style="margin:10px 0 0">Si la lectura nova és la bona, la pots desar: substitueix les dades de cada despesa per les d'ara (on la lectura nova no diu res, es queda el que hi havia) i conserva el grup, les fotos i els PDF. Les despeses de la còpia que encara no siguin a l'app s'hi afegeixen.</p><button class="pri" id="chkSave" style="width:100%;margin-top:8px">Desa la lectura nova (${n} ${n===1?'despesa':'despeses'})</button>`:'')(chkRows.filter(r=>r.neu&&!r.done).length)}
+   ${chkRun?'':`${(n=>n?`<p class="mute" style="margin:10px 0 0">Pots desar la lectura nova a les despeses. S'agafen d'ara les línies, la taula d'IVA, la base i l'IVA que sumen el total, i els camps que eren buits. Un camp que ja tenia valor (establiment, NIF, número, data, total…) es queda com era encara que ara surti diferent: si el bo és el nou, canvia'l a mà obrint la despesa. Les despeses de la còpia que encara no siguin a l'app s'hi afegeixen amb les seves fotos.</p><button class="pri" id="chkSave" style="width:100%;margin-top:8px">Desa la lectura nova (${n} ${n===1?'despesa':'despeses'})</button>`:'')(chkRows.filter(r=>r.neu&&!r.done).length)}
     <button class="ghost" id="chkCsv" style="width:100%;margin-top:10px">Exporta la comparació (CSV)</button>`}`}
-/* Desa el que ha sortit de la comprovació. La despesa que ja és a l'app (pel mateix id, o pel mateix número i
-   establiment) conserva l'id, el grup, les fotos i els PDF, i rep les dades noves; un camp que la lectura nova deixa
-   buit conserva el valor que tenia. La que no hi és s'hi afegeix amb les fotos de la còpia. */
+/* Desa el que ha sortit de la comprovació sense trepitjar el que ja era bo. La prova amb factures reals va ensenyar que
+   la lectura nova encerta molt més les línies i els imports, però a vegades llegeix malament el NIF o el número. Per
+   això de la lectura nova s'agafen les línies, la taula d'IVA, la base i l'IVA que sumen el total, i els camps que
+   eren buits; la resta es queda com era. La despesa que no és a l'app s'hi afegeix amb les fotos de la còpia. */
 async function chkApply(btn){const rows=chkRows.filter(r=>r.neu&&!r.done),empty=v=>v==null||v===''||(Array.isArray(v)&&!v.length);let ok=0,bad=0,g=null;
   if(!db){toast('Sense connexió a la base de dades');return}
   btn.disabled=true;
   for(const r of rows){btn.textContent=`Desant ${ok+bad+1} de ${rows.length}…`;
-    try{const n=fromAI(r.ai);delete n._auto;
-      const ex=docs.find(x=>x.id===r.old.id)||dupOf(r.old)||dupOf(n),was=ex||r.old;
-      for(const k of Object.keys(n))if(empty(n[k]))n[k]=was[k];
-      n.id=was.id;n.creat=was.creat;
+    try{const N=fromAI(r.ai);delete N._auto;
+      const ex=docs.find(x=>x.id===r.old.id)||dupOf(r.old)||dupOf(N),was=ex||r.old,n={...was};
+      /* el que era buit s'omple amb la lectura nova; el que ja tenia valor es queda, encara que la lectura digui una altra cosa */
+      for(const k of Object.keys(N))if(empty(was[k])&&!empty(N[k]))n[k]=N[k];
+      if(nifOk(was.nif_proveidor)===false&&nifOk(N.nif_proveidor))n.nif_proveidor=N.nif_proveidor;
+      /* base i IVA: la combinació que suma el total, primer la nova */
+      const T=n.total,fit=(b,q)=>b!=null&&q!=null&&T!=null&&Math.abs(b+q-T)<=0.05,bq=[[N.base,N.quota],[was.base,was.quota],[N.base,was.quota],[was.base,N.quota]].find(x=>fit(...x));
+      if(bq)[n.base,n.quota]=bq;
+      /* línies i taula d'IVA: les noves, si no és que les d'abans sumaven el total i les noves no */
+      const sums=d=>chkIn({...d,total:T}).lin;
+      if(N.linies.length&&(sums(N)||!sums(was)))n.linies=N.linies;
+      if(N.iva.length)n.iva=N.iva;
       if(ex){n.grup=ex.grup;n.imgs=ex.imgs;n.pdfs=ex.pdfs}
       else{let gid=grups.find(y=>y.id===r.old.grup)?.id||(r.gnom&&grups.find(y=>gKey(y.nom)===gKey(r.gnom))?.id)||(grups.some(y=>y.id===cur)?cur:'');
         if(!gid){g=g||await newGroup(r.gnom||'Importades');if(!g)throw 0;gid=g.id}
@@ -991,7 +1000,7 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
 $('#chkF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)checkFile(f)};
 $('#chkStop').onclick=()=>{if(chkRun){chkRun.stop=chkRun.user=true;chkRun.ac?.abort();$('#chkSt').textContent='Aturant…'}};
 $('#chkOut').onclick=e=>{const t=e.target;
-  if(t.id==='chkSave'){if(t.dataset.sure)chkApply(t);else{t.dataset.sure=1;t.textContent='Segur? Les dades d\'abans se substitueixen. Toca de nou'}return}
+  if(t.id==='chkSave'){if(t.dataset.sure)chkApply(t);else{t.dataset.sure=1;t.textContent='Segur? Les línies d\'abans se substitueixen. Toca de nou'}return}
   if(t.id!=='chkCsv')return;
   const rows=[['Establiment','Número','Data','Camp','A la còpia','Ara','Resultat']],sn=v=>v===null?'':v?'sí':'no';
   for(const r of chkRows){const o=r.old,h=[o.proveidor,o.numero,o.data];
