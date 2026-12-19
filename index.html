@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ca"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Despeses agrupades</title>
+<meta name="description" content="Despeses agrupades per viatge, projecte o negoci: fotografia tiquets o afegeix PDF, revisa les dades i treu-ne el resum.">
+<meta name="theme-color" content="#0b5d7a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: eina de treball ràpida i clara, per fer servir dret i amb una mà
+   IDEA: la punxa de tiquets — cada despesa és un rebut clavat, i cada grup té la seva punxa
+   PICTURE: l'escàner mateix: botó de càmera gran i les pàgines com a tiquets
+   COLOUR+TYPE: blau profund, paper blanc, groc llimona; Barlow Condensed + Barlow
+   LAYOUT: una columna mòbil, capçalera fixa amb el grup triat, pestanyes a baix */
+:root{color-scheme:light dark;--bg:light-dark(#f4f8f9,#0b1c24);--card:light-dark(#ffffff,#132a35);--ink:light-dark(#0b2530,#e6f1f4);--mute:light-dark(#4d6772,#98b3bd);--line:light-dark(#d5e3e8,#23404c);--pool:#0b5d7a;--pool2:light-dark(#0a7ea4,#3fb4d6);--lemon:#ffd23f;--bad:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d7a46,#6fd39a);--hold:light-dark(#7a5a00,#ffd23f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;width:100%}
+input[readonly]{opacity:.7}
+:focus-visible{outline:3px solid var(--lemon);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.mute{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--pool);color:#fff;padding:10px max(16px,calc(50vw - 364px));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:24px}
+#gSel{flex:1;background:#ffffff22;border-color:#ffffff55;color:#fff;font-weight:600;min-height:40px}
+#gSel option{color:#0b2530;background:#fff}
+#sync{font-size:12px;opacity:.85;text-align:right;line-height:1.2}
+</style>
+<header><h1>Despeses</h1><select id="gSel" aria-label="Grup"></select><span id="sync">Connectant…</span></header>
+
+<style>
+.view{display:none}.view.on{display:block}
+.scan{background:var(--pool);color:#fff;border-radius:0 0 28px 28px;margin:-16px -16px 16px;padding:8px 16px 24px}
+.scan h2{font-size:34px;margin:8px 0 4px}.scan p{margin:0 0 16px;opacity:.9}
+.cam{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.cam label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;border-radius:18px;font-weight:600;cursor:pointer;text-align:center;padding:8px}
+.cam label:first-child{background:var(--lemon);color:#0b2530;font-size:20px}
+.cam label:last-child{background:#ffffff22;border:2px dashed #ffffff88}
+.cam input{display:none}
+.spike{display:flex;gap:10px;overflow-x:auto;padding:16px 2px 4px;scroll-snap-type:x mandatory}
+.pg{flex:none;width:96px;position:relative;scroll-snap-align:start}
+.pg img{width:96px;height:128px;object-fit:cover;border-radius:6px;box-shadow:0 4px 12px #0005;background:#fff}
+.pg b{position:absolute;left:6px;bottom:6px;background:#0b2530cc;color:#fff;font-size:12px;padding:0 6px;border-radius:6px}
+.pg button{position:absolute;top:-8px;right:-8px;min-height:32px;width:32px;padding:0;border-radius:50%;background:var(--bad);color:#fff}
+.go{width:100%;margin-top:14px;background:#fff;color:var(--pool);font-size:18px;min-height:52px}
+.go:disabled{opacity:.5}
+#status{margin-top:10px;min-height:24px;font-size:15px}
+.busy::before{content:"";display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;vertical-align:-2px;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{font-size:22px;margin-bottom:6px}
+.ghost{background:transparent;border:1px solid var(--line)}
+.pri{background:var(--pool2);color:#fff}
+.warn{background:light-dark(#fff4d0,#3a3210);border:1px solid #e0b400;border-radius:10px;padding:10px 12px;font-size:15px;margin:8px 0}
+.good{color:var(--ok);font-weight:600}
+.inl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+#cua h3{font-size:22px;margin:4px 0 8px}
+.q{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px}
+.q img,.q .pdf{width:48px;height:64px;object-fit:cover;border-radius:4px;background:#fff;display:block}
+.q .pdf{display:grid;place-items:center;background:var(--bad);color:#fff;font:700 14px "Barlow Condensed",sans-serif}
+.q .act{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.q .act button{padding:0 12px}
+.q .x{background:transparent;color:var(--bad);padding:0 10px;font-size:22px}
+.q .x.sure{font-size:14px}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:1px 10px;border-radius:99px;border:1.5px solid currentColor}
+.pill.wait{color:var(--hold)}.pill.reading{color:var(--pool2)}.pill.ready{color:var(--ok)}.pill.error{color:var(--bad)}
+.pill.busy::before{width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+</style>
+<main class="wrap">
+<section class="view" id="v-escanejar">
+ <div class="scan" id="scan">
+  <h2>Afegeix una despesa</h2>
+  <p>Fotografia el tiquet, o tria imatges o PDF de rebuts i factures. Les fotos que afegeixis juntes són pàgines d'un mateix document; cada PDF és un document.</p>
+  <div class="cam">
+   <label><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>Fes foto<input type="file" accept="image/*" capture="environment" id="fCam"></label>
+   <label>Imatge o PDF<br><span style="font-size:13px;font-weight:400">de la galeria o dels fitxers</span><input type="file" accept="image/*,application/pdf,.pdf" multiple id="fGal"></label>
+  </div>
+  <div class="spike" id="spike"></div>
+  <button class="go" id="read" disabled>Llegeix el document</button>
+  <div id="status"></div>
+ </div>
+ <div id="start"></div>
+ <div id="cua"></div>
+ <button class="ghost" id="manual" style="width:100%">Entrar una despesa a mà</button>
+ <h3 style="font-size:22px;margin:20px 0 8px">Últimes guardades</h3>
+ <div id="recent"></div>
+</section>
+
+<style>
+.ed .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ed .full{grid-column:1/-1}
+.ed label{font-size:13px;color:var(--mute);display:block}
+.ln{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
+.ln .f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.ln .del{background:transparent;color:var(--bad);padding:0;font-size:22px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;align-items:center}.thumbs img{height:90px;border-radius:6px}
+.thumbs a{flex:none;color:var(--pool2);font-weight:600}
+details.card summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;min-height:32px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;position:sticky;bottom:76px;background:var(--bg);padding:10px 0}
+.bar button{flex:1}
+@media(max-width:420px){.ln .f{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="view ed" id="v-revisar"><div id="edit"></div></section>
+
+<style>
+.doc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 14px;border-left:6px solid var(--pool2);cursor:pointer}
+.doc h3{font-size:20px;margin:0}.doc .t{font-family:"Barlow Condensed";font-size:22px;font-weight:700}
+.tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.empty{text-align:center;padding:32px 16px;color:var(--mute)}
+</style>
+<section class="view" id="v-documents">
+ <div class="tools"><input id="q" placeholder="Cerca establiment, concepte o número" type="search"><select id="mDoc" aria-label="Mes"></select></div>
+ <div id="docs"></div>
+</section>
+
+<style>
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font-family:"Barlow Condensed";font-size:clamp(26px,7vw,38px);line-height:1.1}
+.kpi div:first-child{background:var(--pool);color:#fff;border:0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-bottom:1px solid var(--line);padding:6px 4px}
+td{border-bottom:1px solid var(--line);padding:8px 4px;vertical-align:top}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+tr.sec td{font-size:13px;color:var(--mute);padding-top:14px}
+tr:last-child td{border-bottom:0}
+.up{color:var(--bad)}.dn{color:var(--ok)}
+</style>
+<section class="view" id="v-resum">
+ <div class="tools"><select id="mRes" aria-label="Període"></select><button class="ghost" id="csv">Exporta CSV</button></div>
+ <div id="res"></div>
+ <div id="prodBox" hidden>
+  <div class="card"><h3>Preus de productes</h3>
+   <input id="qp" type="search" placeholder="Cerca producte (p.ex. cervesa, llet…)" style="margin-bottom:6px">
+   <div class="scroll"><table><thead><tr><th>Producte</th><th>Establiment</th><th class="num">Últim preu</th><th class="num">Canvi</th><th class="num">Comprat</th></tr></thead><tbody id="prod"></tbody></table></div>
+   <button class="ghost" id="csvL" style="width:100%;margin-top:10px">Exporta CSV de línies</button></div>
+ </div>
+</section>
+
+<style>
+.grp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.grp.cur{border-left:6px solid var(--lemon)}
+.grp.off{opacity:.65}
+.grp h3{margin:0}
+.grp .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.grp .acts button{min-height:38px;padding:0 12px;font-size:14px}
+.fbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:600;cursor:pointer;background:var(--pool2);color:#fff}
+.fbtn:focus-within{outline:3px solid var(--lemon);outline-offset:2px}
+.fbtn.off{opacity:.5;pointer-events:none}
+</style>
+<section class="view" id="v-grups">
+ <div class="card"><h3>Nou grup</h3>
+  <p class="mute" style="margin:0">Un grup és el que vulguis sumar junt: un viatge, un projecte, una visita, un negoci, un mes.</p>
+  <div class="inl"><input id="gNom" placeholder="Nom del grup" aria-label="Nom del grup nou" maxlength="60"><button class="pri" id="gAdd">Crea</button></div></div>
+ <div id="legacyG"></div>
+ <div id="glist"></div>
+ <div class="card"><h3>Clau de Gemini</h3>
+  <p class="mute" style="margin:0">Perquè l'app llegeixi sola els tiquets i els PDF cal una clau de Gemini, que és gratuïta: es demana a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Es desa només en aquest aparell, i les fotos s'envien a Google per llegir-les. Amb una clau gratuïta, Google pot fer servir el que rep per millorar els seus productes. Sense clau, les despeses s'entren a mà.</p>
+  <div class="inl"><input id="gemK" type="password" autocomplete="off" placeholder="Enganxa la clau aquí" aria-label="Clau de Gemini"><span id="gemSt" class="mute" style="align-self:center"></span></div></div>
+ <div class="card"><h3>Còpia de seguretat</h3>
+  <p class="mute" style="margin:0">Les despeses només són en aquest aparell: si esborres les dades del navegador o canvies de telèfon, es perden. Exporta una còpia de tant en tant; porta tots els grups, les despeses, les fotos i els PDF.</p>
+  <button class="ghost" id="expAll" style="width:100%;margin-top:8px">Exporta una còpia (.json)</button>
+  <p class="mute" style="margin:12px 0 0">Per recuperar-la, o per portar-hi les dades de Compres del bar, tria el fitxer .json. Si tornes a triar el mateix fitxer, no es duplica res.</p>
+  <div class="inl"><input id="impNom" value="Importades" aria-label="Nom del grup per als documents sense grup" maxlength="60"><label class="fbtn">Tria el fitxer<input type="file" id="impF" accept=".json,application/json" hidden></label></div>
+  <p id="impSt" style="margin:8px 0 0" role="status"></p></div>
+ <p class="mute" style="text-align:center">Despeses agrupades · versió 1</p>
+ <div class="card"><h3>Targeta d'empresa</h3>
+  <p class="mute" style="margin:0">Escriu-ne les 4 últimes xifres. Quan un tiquet porti la targeta, l'app triarà sola si és la d'empresa o una de personal. Es desa només en aquest aparell.</p>
+  <div class="inl"><input id="card4" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Últimes 4 xifres de la targeta d'empresa"><span></span></div></div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:600}
+nav a svg{width:24px;height:24px}nav a.on{color:var(--pool2)}nav a.on svg{stroke-width:2.4}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0b2530;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;display:none;z-index:9;max-width:90vw}
+</style>
+<nav>
+ <a href="#escanejar" data-v="escanejar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10"/></svg>Afegeix</a>
+ <a href="#documents" data-v="documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Despeses</a>
+ <a href="#resum" data-v="resum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resum</a>
+ <a href="#grups" data-v="grups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h7l2 2h9v10H3z"/></svg>Grups</a>
+</nav>
+<div id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
+const nn=v=>v==null||v===''?null:num(v);
+const r2=n=>Math.round(n*100)/100;
+const money=(n,c)=>{try{return(+n||0).toLocaleString('ca-ES',{style:'currency',currency:c||'EUR'})}catch(e){return fx(n)+' '+c}};
+const fx=(n,d=2)=>(+n||0).toLocaleString('ca-ES',{maximumFractionDigits:d});
+const CATS=['Àpat','Hotel','Combustible','Taxi / VTC','Transport públic','Peatge','Aparcament','Vol','Tren','Lloguer de cotxe','Compres','Material','Subministraments','Serveis','Altres'];
+const TIPUS=['tiquet','factura','albarà','rebut','comprovant de targeta','subministrament','altre'];
+const PAY={empresa:'Targeta d\'empresa',personal:'Targeta personal',efectiu:'Efectiu',banc:'Transferència o rebut bancari'};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const mLabel=k=>{const[y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('ca-ES',{month:'long',year:'numeric'})};
+const fDate=s=>s?s.split('-').reverse().join('/'):'sense data';
+const rid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+/* sample: undefined = encara carregant, null = no disponible */
+let db=null,sample={},assets=null,dl=null,docs=[],pages=[],draft=null,back='escanejar';
+/* grups: cada despesa és d'un grup; les que no en tenen venen de l'app anterior (Compres del bar) */
+let grups=[],cur=LS.get('dg_cur')||'',gLoaded=false,gEdit='';
+/* cua: documents que esperen lectura o revisió */
+let idb=null,queue=[],working=false,openId=null,retryT=null,syncTxt='Connectant…',stOff=false;
+const online=()=>navigator.onLine!==false;
+const hot=null;
+const gName=id=>grups.find(g=>g.id===id)?.nom||'';
+const gdocs=()=>docs.filter(d=>d.grup===cur);
+const legacy=()=>docs.filter(d=>!d.grup);
+const isPdf=b=>b.type==='application/pdf'||/\.pdf$/i.test(b.name||'');
+
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)};
+const setSt=(t,busy)=>{const s=$('#status');s.className=busy?'busy':'';s.textContent=t||'';stOff=false};
+
+/* ---------- navegació ---------- */
+const VIEWS=['escanejar','documents','resum','grups','revisar'];
+let view='escanejar';
+function show(v,keep){
+  if(v==='productes')v='resum';
+  if(!VIEWS.includes(v)||(v==='revisar'&&!draft))v='escanejar';
+  view=v;
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='documents')rDocs();if(v==='resum')rRes();if(v==='grups')rGrups();if(v==='escanejar'){rStart();rQueue();rRecent()}
+  if(!keep)scrollTo(0,0);
+}
+const route=()=>show((location.hash||'#escanejar').slice(1)||'escanejar');
+addEventListener('hashchange',route);
+const refresh=()=>{rHead();if(view!=='revisar')show(view,1)};
+
+/* ---------- grups ---------- */
+function pickCur(){if(grups.some(g=>g.id===cur))return;
+  const g=[...grups].sort((a,b)=>(!!a.tancat-!!b.tancat)||String(b.creat).localeCompare(String(a.creat)))[0];cur=g?g.id:'';if(cur)LS.set('dg_cur',cur)}
+function setCur(id){cur=id;LS.set('dg_cur',id);refresh()}
+function rHead(){const s=$('#gSel'),l=[...grups].sort((a,b)=>(!!a.tancat-!!b.tancat)||a.nom.localeCompare(b.nom));
+  s.innerHTML=(l.length?'':'<option value="">Cap grup encara</option>')+l.map(g=>`<option value="${esc(g.id)}"${g.id===cur?' selected':''}>${esc(g.nom)}${g.tancat?' (tancat)':''}</option>`).join('')+'<option value="+">＋ Nou grup…</option>';
+  if(!l.length)s.value=''}
+$('#gSel').onchange=e=>{if(e.target.value==='+'){rHead();location.hash='grups';setTimeout(()=>$('#gNom').focus(),50)}else if(e.target.value)setCur(e.target.value)};
+async function newGroup(nom){nom=String(nom||'').trim();if(!nom){toast('Escriu un nom per al grup');return null}
+  if(!db){toast('Sense connexió a la base de dades');return null}
+  const ex=grups.find(g=>g.nom.toLowerCase()===nom.toLowerCase());if(ex){setCur(ex.id);return ex}
+  const g={id:rid('g'),nom,creat:new Date().toISOString(),tancat:false};
+  try{await db.doc('grups/'+g.id).set(g)}catch(e){toast('No s\'ha pogut crear el grup');return null}
+  if(!grups.some(x=>x.id===g.id))grups.push(g);setCur(g.id);return g}
+/* importa les despeses de l'app anterior a un grup: només hi afegeix camps, no en treu cap */
+async function importLegacy(nom,btn){const l=legacy();if(!l.length)return;btn.disabled=true;btn.textContent='Important…';
+  const g=await newGroup(nom);if(!g){btn.disabled=false;btn.textContent='Importa';return}
+  let ok=0;for(const d of l){
+    try{await db.doc('docs/'+d.id).update({grup:g.id,categoria:d.categoria,moneda:d.moneda});ok++}catch(e){}}
+  toast(ok===l.length?`${ok} despeses importades a «${g.nom}»`:`Importades ${ok} de ${l.length}. Torna-hi per a la resta.`);refresh()}
+/* importa una còpia .json: la d'aquesta app (porta grups, fotos i PDF) o la de Compres del bar ({docs:[{…, fotos:[data:image…]}]}) */
+const dataBlob=u=>{try{const m=/^data:([^;,]+)?((?:;[^;,]+)*?)(;base64)?,/.exec(u);if(!m)return null;const body=u.slice(m[0].length),bin=m[3]?atob(body):decodeURIComponent(body),a=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m[1]||'image/jpeg'})}catch(e){return null}};
+const toData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function importFile(file){
+  const st=t=>$('#impSt').textContent=t,lab=$('#impF').parentNode;
+  if(!db){st('Aquest navegador no deixa guardar dades.');return}
+  let o;try{o=JSON.parse(await file.text())}catch(e){st('Aquest fitxer no és una còpia vàlida.');return}
+  const list=(Array.isArray(o)?o:o?.docs)?.filter?.(x=>x&&typeof x==='object');
+  if(!list?.length){st('El fitxer no porta cap document.');return}
+  lab.classList.add('off');let ok=0,skip=0,lost=0,g=null;
+  const stop=(i,what)=>{st(`S'ha aturat al document ${i+1} de ${list.length}: ${what}. Importats ${ok}. Torna a triar el fitxer per continuar on s'ha quedat.`);lab.classList.remove('off')};
+  /* els grups de la còpia es recreen amb el mateix id; el que no en porti va al grup del nom escrit */
+  const fg=(Array.isArray(o.grups)?o.grups:[]).filter(x=>x&&x.id&&x.nom);
+  try{for(const x of fg)if(!grups.some(y=>y.id===x.id)){const n={id:String(x.id),nom:String(x.nom),creat:x.creat||new Date().toISOString(),tancat:!!x.tancat};await db.doc('grups/'+n.id).set(n);if(!grups.some(y=>y.id===n.id))grups.push(n)}}
+  catch(e){return stop(0,'no s\'han pogut crear els grups')}
+  const pics=(a,p)=>(Array.isArray(a)?a:[]).filter(s=>typeof s==='string'&&s.startsWith(p));
+  for(const[i,raw]of list.entries()){
+    st(`Important ${i+1} de ${list.length}…`);
+    let gid=fg.some(x=>x.id===raw.grup)?raw.grup:'';
+    if(!gid){g=g||await newGroup($('#impNom').value||'Importades');if(!g)return stop(i,'no s\'ha pogut crear el grup');gid=g.id}
+    const n=norm({...raw,grup:gid,imgs:[],pdfs:[]}),fotos=pics(raw.fotos,'data:image/'),fitx=pics(raw.fitxers,'data:application/pdf');
+    /* el mateix document ja guardat (per id, o pel mateix establiment i número): s'actualitza aquell, no se'n fa un altre */
+    const ex=docs.find(x=>x.id===n.id)||(n.numero&&docs.find(x=>x.numero===n.numero&&x.proveidor.toLowerCase()===n.proveidor.toLowerCase()));
+    if(ex&&ex.imgs.length>=fotos.length&&ex.pdfs.length>=fitx.length){skip++;continue}
+    if(ex){n.id=ex.id;n.grup=ex.grup||gid}
+    try{for(const f of fotos){const b=dataBlob(f);if(b)n.imgs.push((await assets.upload(b)).id);else lost++}
+      for(const f of fitx){const b=dataBlob(f);if(b)n.pdfs.push((await assets.upload(b)).id);else lost++}}
+    catch(e){return stop(i,'no s\'ha pogut guardar una foto (potser no queda espai)')}
+    n.actualitzat=n.actualitzat||new Date().toISOString();
+    try{await db.doc('docs/'+n.id).set(n);ok++;if(ex)[...ex.imgs,...ex.pdfs].forEach(id=>assets.delete(id).catch(()=>{}))}catch(e){return stop(i,'no s\'ha pogut guardar')}
+  }
+  lab.classList.remove('off');
+  st(`Fet: ${ok} ${ok===1?'document importat':'documents importats'}${skip?`, ${skip} ja hi eren`:''}.${lost?` ${lost} fitxers no s'han pogut importar.`:''}`);if(g)setCur(g.id);else{pickCur();refresh()}}
+async function exportAll(btn){
+  if(!docs.length&&!grups.length){toast('Encara no hi ha res per exportar');return}
+  btn.disabled=true;btn.textContent='Preparant la còpia…';
+  try{const out={app:'despeses-agrupades',versio:1,data:new Date().toISOString(),grups,docs:[]};
+    for(const d of docs){const x={...d,fotos:[],fitxers:[]};
+      for(const id of d.imgs){const b=await assets.get(id);if(b)x.fotos.push(await toData(b))}
+      for(const id of d.pdfs){const b=await assets.get(id);if(b)x.fitxers.push(await toData(b))}
+      delete x.imgs;delete x.pdfs;out.docs.push(x)}
+    await dl.save({filename:'despeses-copia-'+today()+'.json',data:new Blob([JSON.stringify(out)],{type:'application/json'})});toast('Còpia exportada')}
+  catch(e){toast('No s\'ha pogut fer la còpia')}
+  btn.disabled=false;btn.textContent='Exporta una còpia (.json)'}
+$('#expAll').onclick=e=>exportAll(e.target);
+$('#impF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
+const legacyCard=()=>'';
+document.body.addEventListener('click',e=>{const b=e.target.closest('.lgGo');if(b)importLegacy(b.parentNode.querySelector('.lgNom').value,b)});
+function rStart(){$('#scan').hidden=!cur;
+  $('#start').innerHTML=!gLoaded?'':legacyCard()+(grups.length?'':`<div class="card"><h3>Crea el primer grup</h3>
+   <p class="mute" style="margin:0">Les despeses es guarden per grups: un viatge, un projecte, una visita, un negoci.</p>
+   <div class="inl"><input id="g1" placeholder="Nom del grup" aria-label="Nom del primer grup" maxlength="60"><button class="pri" id="g1go">Crea</button></div></div>`);
+  $('#manual').hidden=!cur}
+$('#start').addEventListener('click',e=>{if(e.target.id==='g1go')newGroup($('#g1').value)});
+$('#gAdd').onclick=async()=>{if(await newGroup($('#gNom').value))$('#gNom').value=''};
+function totals(l){const t={};for(const d of l)t[d.moneda]=(t[d.moneda]||0)+docTotal(d);return t}
+const totTxt=t=>Object.keys(t).sort().map(c=>money(t[c],c)).join(' + ')||money(0,'EUR');
+function rGrups(){$('#legacyG').innerHTML=legacyCard();$('#card4').value=LS.get('dg_card')||'';
+  const l=[...grups].sort((a,b)=>(!!a.tancat-!!b.tancat)||String(b.creat).localeCompare(String(a.creat)));
+  $('#glist').innerHTML=l.length?l.map(g=>{const ds=docs.filter(d=>d.grup===g.id),dts=ds.map(d=>d.data).filter(Boolean).sort(),id=esc(g.id);
+    return`<div class="card grp${g.id===cur?' cur':''}${g.tancat?' off':''}">${gEdit===g.id?`<input id="gRen" value="${esc(g.nom)}" aria-label="Nom del grup" maxlength="60"><button class="pri" data-gs="${id}">Desa</button>`
+     :`<h3>${esc(g.nom)}${g.tancat?' <span class="pill wait">Tancat</span>':''}</h3><span class="num" style="font:700 22px 'Barlow Condensed'">${esc(totTxt(totals(ds)))}</span>`}
+    <span class="mute" style="grid-column:1/-1">${ds.length} ${ds.length===1?'despesa':'despeses'}${dts.length?' · '+esc(fDate(dts[0]))+(dts.at(-1)!==dts[0]?' – '+esc(fDate(dts.at(-1))):''):''}${g.id===cur?' · grup triat':''}</span>
+    <div class="acts"><button class="pri" data-go="${id}">Obre</button><button class="ghost" data-gr="${id}">Canvia el nom</button><button class="ghost" data-gt="${id}">${g.tancat?'Reobre':'Tanca'}</button>${ds.length?'':`<button class="ghost" data-gx="${id}" style="color:var(--bad)">Esborra</button>`}</div></div>`}).join('')
+   :(gLoaded?'<div class="empty">Encara no hi ha cap grup.</div>':'')}
+$('#glist').onclick=async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,id=d.go||d.gr||d.gt||d.gx||d.gs,g=grups.find(x=>x.id===id);if(!g)return;
+  if(d.go){setCur(id);location.hash='documents'}
+  else if(d.gr){gEdit=id;rGrups();$('#gRen')?.focus()}
+  else if(d.gs){const nom=$('#gRen').value.trim();if(!nom)return;gEdit='';g.nom=nom;refresh();db?.doc('grups/'+id).update({nom}).catch(()=>toast('No s\'ha pogut desar'))}
+  else if(d.gt){g.tancat=!g.tancat;refresh();db?.doc('grups/'+id).update({tancat:g.tancat}).catch(()=>toast('No s\'ha pogut desar'))}
+  else if(d.gx){if(t.dataset.sure){db?.doc('grups/'+id).delete().catch(()=>toast('No s\'ha pogut esborrar'));grups=grups.filter(x=>x!==g);pickCur();refresh()}else{t.dataset.sure=1;t.textContent='Segur? Toca de nou'}}};
+$('#card4').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4);LS.set('dg_card',e.target.value)};
+
+/* ---------- pàgines escanejades ---------- */
+async function shrink(file){
+  try{const b=await createImageBitmap(file);const k=Math.min(1,1800/Math.max(b.width,b.height));
+    const c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
+    c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}catch(e){return file}
+}
+async function addFiles(fl){for(const f of fl)pages.push({blob:await shrink(f),url:''});pages.forEach(p=>p.url||(p.url=URL.createObjectURL(p.blob)));rSpike()}
+function rSpike(){
+  $('#spike').innerHTML=pages.map((p,i)=>`<div class="pg"><img src="${p.url}" alt="Pàgina ${i+1}"><b>${i+1}</b><button data-rm="${i}" aria-label="Treu la pàgina ${i+1}">×</button></div>`).join('');
+  $('#read').disabled=!pages.length||sample===null;
+  const n=pages.length>1?` (${pages.length} pàgines)`:'';
+  $('#read').textContent=online()?'Llegeix el document'+n:'Deixa en espera'+n;
+}
+/* les imatges són pàgines del document que s'està muntant; cada PDF és un document sencer i va directe a la cua */
+async function picked(files){const pdfs=files.filter(isPdf),imgs=files.filter(f=>!isPdf(f));
+  if(imgs.length)addFiles(imgs);
+  if(!pdfs.length)return;
+  if(!cur){toast('Primer crea o tria un grup');return}
+  const its=[];for(const f of pdfs)its.push(await enqueueItem([f],null,f.name));
+  if(!gemKey()){setSt('Falta la clau de Gemini: posa-la a Grups. El document queda en espera; també el pots entrar a mà.');return}
+  if(!online()){setSt(`Sense cobertura. ${pdfs.length>1?'Els PDF queden':'El PDF queda'} en espera i es llegirà sol quan torni.`);stOff=true;plan();return}
+  if(pdfs.length===1&&!imgs.length&&!pages.length&&!openId){openId=its[0].id;setSt('Llegint el PDF… pot trigar mig minut',1)}
+  pump()}
+$('#fCam').onchange=e=>{picked([...e.target.files]);e.target.value=''};
+$('#fGal').onchange=e=>{picked([...e.target.files]);e.target.value=''};
+$('#spike').onclick=e=>{const i=e.target.dataset.rm;if(i!=null){URL.revokeObjectURL(pages[i].url);pages.splice(i,1);rSpike()}};
+
+/* ---------- PDF: cada pàgina es converteix en una imatge ---------- */
+let pdfLib=null;
+const loadPdf=()=>pdfLib||(pdfLib=new Promise((res,rej)=>{const B='./lib/pdfjs-3.11.174/';
+  const add=(f,cb)=>{const s=document.createElement('script');s.src=B+f;s.onload=cb;s.onerror=()=>{pdfLib=null;s.remove();rej(new Error('pdfjs'))};document.head.append(s)};
+  /* el segon script deixa el lector a la mateixa pàgina, sense Worker */
+  add('pdf.min.js',()=>add('pdf.worker.min.js',()=>{const L=window.pdfjsLib;if(!L){pdfLib=null;return rej(new Error('pdfjs'))}L.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';res(L)}))}));
+async function pdfPages(blob){
+  let L;try{L=await loadPdf()}catch(e){throw{code:'pdflib'}}
+  let pdf;try{pdf=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise}catch(e){throw{code:'pdf'}}
+  /* un PDF llarg: les primeres pàgines i les últimes, que és on sol haver-hi el total */
+  const n=pdf.numPages,idx=n<=10?Array.from({length:n},(_,i)=>i+1):[1,2,3,4,5,6,7,n-2,n-1,n],out=[];
+  try{for(const i of idx){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2.5,1800/Math.max(v0.width,v0.height))});
+    const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:g,viewport:v}).promise;out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.85)))}}
+  catch(e){throw{code:'pdf'}}
+  try{pdf.destroy()}catch(e){}
+  if(!out.length||out.some(b=>!b))throw{code:'pdf'};
+  return out}
+async function expand(it){if(it.pages)return;const out=[];
+  for(const b of it.blobs){if(isPdf(b))out.push(...await pdfPages(b));else out.push(b)}
+  it.pages=out;it.urls=out.map(b=>URL.createObjectURL(b));qPut(it);rQueue()}
+
+const PROMPT=`Ets un extractor de dades de tiquets, rebuts, factures, albarans i comprovants de targeta. Les imatges són les pàgines d'UN SOL document, en ordre.
+Retorna NOMÉS un objecte JSON, sense text abans ni després, amb aquest esquema:
+{"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
+"categoria":${CATS.map(t=>JSON.stringify(t)).join('|')},"concepte":string,"moneda":string,"pagat":"targeta"|"efectiu"|"banc"|null,"targeta":string|null,
+"linies":[{"codi":string|null,"descripcio":string,"categoria":string,"quantitat":number,"unitat":"u"|"kg"|"l"|"m3","preu":number,"iva":number,"total":number}],
+"iva":[{"tipus":number,"base":number,"quota":number}],"base":number|null,"quota":number|null,"total":number|null,"notes":string}
+Regles:
+- proveidor = nom comercial de l'establiment o empresa que EMET el document, no el client.
+- data i hora = les impreses al document, no les d'avui.
+- categoria = la que millor descriu la despesa. concepte = què s'ha comprat o contractat, en poques paraules (p.ex. "Dinar 2 persones", "2 nits", "Gasoil 45 l").
+- moneda = codi ISO de 3 lletres segons el país del document. Un símbol "$" no vol dir per força dòlars (a Mèxic són MXN).
+- pagat = "targeta" si hi ha comprovant o menció de targeta, "efectiu" si diu efectiu, "banc" si és transferència o rebut domiciliat, null si no se sap. targeta = les 4 últimes xifres si hi surten.
+- Números amb punt decimal, sense símbol de moneda.
+- base = import sense impostos, quota = import de l'IVA o impost, total = total pagat AMB impostos tal com surt imprès (amb propina si s'ha cobrat). Si només hi ha el total, base i quota null.
+- "iva" = taula de bases i quotes impresa al peu (buit si no n'hi ha).
+- linies: NOMÉS si el document detalla productes o conceptes amb el seu import (factures i albarans de proveïdor, subministraments). Per a un tiquet senzill, deixa-ho buit.
+- A cada línia: quantitat = unitats reals comprades (si hi ha columnes QUANT. i UNITATS, fes servir UNITATS; pes en kg si es ven a pes). preu = preu unitari SENSE IVA. total = import de la línia SENSE IVA després de descomptes. iva = percentatge (21, 10, 4...). categoria = tipus de producte, en una o dues paraules.
+- Els descomptes en línia pròpia són línies amb total negatiu. Envasos, lloguer de comptador, terme fix i recàrrecs: línies pròpies.
+- Si el document té més pàgines que no hi són, total null i explica-ho a notes.
+- Si un valor no es llegeix bé, no l'inventis: posa null o 0 i explica-ho a notes. notes en català, curt.`;
+
+/* ---------- cua d'espera (es guarda en aquest aparell) ---------- */
+const idbOpen=()=>new Promise(res=>{try{const r=indexedDB.open('despeses-cua',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('cua',{keyPath:'id'});
+  r.onsuccess=()=>res(r.result);r.onerror=r.onblocked=()=>res(null)}catch(e){res(null)}});
+const tx=(mode,fn)=>new Promise(res=>{if(!idb)return res(null);
+  try{const t=idb.transaction('cua',mode),rq=fn(t.objectStore('cua'));t.oncomplete=()=>res(rq?.result??null);t.onerror=t.onabort=()=>res(null)}catch(e){res(null)}});
+const qPut=it=>tx('readwrite',s=>s.put({id:it.id,grup:it.grup||'',name:it.name||'',blobs:it.blobs,pages:it.pages||null,state:it.state==='reading'?'wait':it.state,out:it.out||null,tries:it.tries||0,err:it.err||'',creat:it.creat}));
+function qDel(id){const it=queue.find(x=>x.id===id);if(!it)return;
+  queue=queue.filter(x=>x!==it);it.urls.forEach(u=>URL.revokeObjectURL(u));if(openId===id){openId=null;setSt('')}
+  tx('readwrite',s=>s.delete(id));rQueue()}
+async function enqueueItem(blobs,urls,name){
+  const it={id:rid('q'),grup:cur,name:name||'',blobs,pages:null,urls:[],state:'wait',tries:0,next:0,out:null,err:'',creat:new Date().toISOString()};
+  if(!blobs.some(isPdf)){it.pages=blobs;it.urls=urls||blobs.map(b=>URL.createObjectURL(b))}
+  queue.push(it);rQueue();await qPut(it);return it}
+async function enqueue(){
+  if(!pages.length)return;
+  if(!cur){toast('Primer crea o tria un grup');return}
+  const p=pages;pages=[];rSpike();
+  const it=await enqueueItem(p.map(x=>x.blob),p.map(x=>x.url));
+  if(!gemKey()){setSt('Falta la clau de Gemini: posa-la a Grups. El document queda en espera; també el pots entrar a mà.');return}
+  if(!online()){setSt('Sense cobertura. El document queda en espera i es llegirà sol quan torni.');stOff=true;plan();return}
+  openId=it.id;setSt('Llegint el document… pot trigar mig minut',1);pump();
+}
+$('#read').onclick=enqueue;
+
+async function readItem(it){
+  it.state='reading';rQueue();
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),120000);
+  try{
+    await expand(it);
+    const o={images:it.pages,modelTier:'complex',signal:ac.signal};let out;
+    if(typeof sample.json==='function')out=await sample.json(PROMPT,o);
+    else{const r=await sample(PROMPT,o);out=JSON.parse(r.text.slice(r.text.indexOf('{'),r.text.lastIndexOf('}')+1))}
+    it.out=out;it.state='ready';it.err='';
+  }catch(e){
+    if(e?.code==='nokey'){it.state='wait';it.next=0}
+    else if(e?.code==='key'){it.state='error';it.err='Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida')}
+    else if(e?.code==='pdf'){it.state='error';it.err='No s\'ha pogut obrir el PDF. Potser té contrasenya o està malmès.'}
+    else if(!online()){it.state='wait';it.next=0}
+    else if((it.tries=(it.tries||0)+1)>=3){it.state='error';it.err=e?.code==='pdflib'?'No s\'ha pogut carregar el lector de PDF. Torna-hi amb millor connexió.':'No s\'ha pogut llegir. Torna-hi, o fes una foto més nítida, plana i amb bona llum.'}
+    else{it.state='wait';it.next=Date.now()+(e?.code==='rate_limited'?90000:45000)}
+  }
+  clearTimeout(tm);
+  if(!queue.includes(it))return;
+  await qPut(it);rQueue();
+  const name=it.out?.proveidor?': '+it.out.proveidor:'';
+  if(it.id===openId){openId=null;
+    if(it.state==='ready'){setSt('');if(!draft&&view==='escanejar')openQ(it.id);else toast('Document llegit'+name+'. Ja el pots revisar.')}
+    else setSt(it.state==='error'?it.err:'No hi ha prou cobertura. El document queda en espera i es tornarà a provar sol.')}
+  else if(it.state==='ready')toast('Document llegit'+name+'. Ja el pots revisar.');
+}
+async function pump(){
+  if(working||!sample||!gemKey())return;working=true;clearTimeout(retryT);
+  try{for(;;){const now=Date.now(),it=online()&&queue.find(x=>x.state==='wait'&&(x.next||0)<=now);if(!it)break;await readItem(it)}}
+  finally{working=false;plan()}
+}
+function plan(){clearTimeout(retryT);const w=queue.filter(x=>x.state==='wait');if(!w.length)return;
+  retryT=setTimeout(pump,online()?Math.max(3000,Math.min(...w.map(x=>x.next||0))-Date.now()):30000)}
+
+const fWhen=s=>{const d=new Date(s),h=d.toLocaleTimeString('ca-ES',{hour:'2-digit',minute:'2-digit'});
+  return d.toDateString()===new Date().toDateString()?h:d.toLocaleDateString('ca-ES',{day:'numeric',month:'short'})+' '+h};
+function rQueue(){
+  const lab=it=>it.state==='wait'?(!gemKey()?'Falta la clau de Gemini':!online()?'Esperant cobertura':it.tries?'Es tornarà a provar':'A la cua'):it.state==='reading'?'Llegint…':it.state==='ready'?'Per revisar':'No s\'ha pogut llegir';
+  $('#cua').innerHTML=queue.length?`<h3>En espera <span class="mute">· ${queue.length}</span></h3>`+
+   (idb||!queue.some(x=>x.state!=='ready')?'':'<div class="warn">Aquest navegador no pot guardar els documents en espera. No tanquis l\'app fins que s\'hagin llegit.</div>')+
+   queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,
+     what=it.name||(pdf?'PDF':(n>1?n+' pàgines':'1 pàgina')),g=it.grup&&it.grup!==cur?' · '+gName(it.grup):'',
+     info=it.state==='ready'&&o?.proveidor?o.proveidor+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g;
+    return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${it.state}${it.state==='reading'?' busy':''}">${esc(lab(it))}</span><div class="mute">${esc(info)}</div></div>
+    <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
+    <button class="x${it.sure?' sure':''}" data-qx="${esc(it.id)}" aria-label="Esborra el document en espera">${it.sure?'Segur?':'×'}</button></div></div>`}).join(''):'';
+}
+$('#cua').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,it=queue.find(x=>x.id===(d.qo||d.qr||d.qx||d.qm));if(!it)return;
+  if(d.qo)openQ(it.id);
+  else if(d.qm)openManual(it);
+  else if(d.qr){it.state='wait';it.tries=0;it.next=0;it.err='';rQueue();qPut(it);if(online())pump();else plan()}
+  else if(it.sure)qDel(it.id);
+  else{it.sure=true;rQueue();setTimeout(()=>{it.sure=false;if(queue.includes(it))rQueue()},4000)}};
+const qFiles=it=>{draft._pages=(it.pages||[]).map((b,i)=>({blob:b,url:it.urls[i]}));draft._files=it.blobs.filter(isPdf).map(b=>({blob:b}))};
+function openQ(id){const it=queue.find(x=>x.id===id);if(!it||!it.out)return;
+  draft=fromAI(it.out);draft.grup=grups.some(g=>g.id===it.grup)?it.grup:cur;draft._q=it.id;qFiles(it);back='escanejar';rEdit();
+  if(location.hash==='#revisar')show('revisar');else location.hash='revisar'}
+/* sense clau o sense lectura: la despesa s'escriu a mà, amb el document adjunt */
+async function openManual(it){try{await expand(it)}catch(e){}if(!queue.includes(it))return;
+  draft=norm({tipus:'tiquet',data:today(),moneda:gdocs().at(-1)?.moneda});draft.grup=grups.some(g=>g.id===it.grup)?it.grup:cur;draft._q=it.id;qFiles(it);back='escanejar';rEdit();location.hash='revisar'}
+/* després d'una recàrrega, torna a enganxar les pàgines al document que s'estava revisant */
+function attach(){if(draft?._q&&!draft._pages){const it=queue.find(x=>x.id===draft._q);if(it){qFiles(it);if(view==='revisar')rEdit()}}}
+
+function rNet(){
+  $('#sync').textContent=online()?syncTxt:'Sense cobertura';rSpike();rQueue();
+  if(openId||sample===null)return;
+  if(!online()){setSt('Sense cobertura. Pots afegir documents igualment: queden en espera i es llegeixen sols quan torni.');stOff=true}
+  else if(stOff)setSt('');
+}
+addEventListener('online',()=>{rNet();pump()});addEventListener('offline',rNet);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){rNet();pump()}});
+
+$('#manual').onclick=()=>{draft=norm({tipus:'tiquet',data:today(),grup:cur,moneda:gdocs().at(-1)?.moneda});back='escanejar';rEdit();location.hash='revisar'};
+
+function norm(o){
+  o=o||{};
+  const linies=(o.linies||[]).map(l=>({codi:l.codi||'',descripcio:l.descripcio||'',categoria:String(l.categoria||'Altres'),quantitat:num(l.quantitat)||0,unitat:l.unitat||'u',preu:num(l.preu),iva:num(l.iva),total:num(l.total)}));
+  let cat=String(o.categoria||'').trim();
+  if(!cat&&linies.length){const c={};for(const l of linies)c[l.categoria]=(c[l.categoria]||0)+Math.abs(l.total);cat=Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0]}
+  return{id:o.id||rid('d'),grup:o.grup||'',
+    proveidor:o.proveidor||'',nif_proveidor:o.nif_proveidor||'',tipus:TIPUS.includes(o.tipus)?o.tipus:'altre',numero:o.numero||'',albara:o.albara||'',
+    data:/^\d{4}-\d\d-\d\d$/.test(o.data||'')?o.data:'',hora:/^\d\d:\d\d/.test(o.hora||'')?o.hora.slice(0,5):'',
+    categoria:cat,concepte:o.concepte||'',moneda:/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR',
+    pagat:Object.hasOwn(PAY,o.pagat||'')?o.pagat:'',targeta:String(o.targeta||'').replace(/\D/g,'').slice(-4),
+    linies,iva:(o.iva||[]).map(x=>({tipus:num(x.tipus),base:num(x.base),quota:num(x.quota)})),
+    base:nn(o.base),quota:nn(o.quota),total:nn(o.total),notes:o.notes||'',imgs:o.imgs||[],pdfs:o.pdfs||[],
+    creat:o.creat||new Date().toISOString(),actualitzat:o.actualitzat||''}
+}
+/* la lectura diu "targeta"; si és la d'empresa o una de personal ho decideixen les 4 xifres desades a Grups */
+const payFor=t=>{const emp=LS.get('dg_card')||'';return emp&&t.length===4?(t===emp?'empresa':'personal'):''};
+function fromAI(o){const d=norm(o),p=String(o?.pagat||'').toLowerCase();
+  d.pagat=p==='efectiu'?'efectiu':p==='banc'?'banc':p==='targeta'||d.targeta?payFor(d.targeta):'';d._auto=p!=='efectiu'&&p!=='banc';return d}
+
+/* ---------- revisió ---------- */
+/* si es publica una versió nova mentre es revisa, la despesa en curs no es perd */
+const snap=()=>{try{hot?.snapshot?.(()=>draft?{draft:JSON.parse(JSON.stringify({...draft,_pages:undefined,_files:undefined})),back}:{})}catch(e){}};
+/* el total i l'IVA impresos manen; les línies són el detall i poden no quadrar-hi (lectura incompleta, descomptes al peu) */
+function calc(d){
+  const hasL=d.linies.length>0,m=[],e=n=>money(n,d.moneda);
+  const lb=d.linies.reduce((a,l)=>a+num(l.total),0),la=d.linies.reduce((a,l)=>a+num(l.total)*(1+num(l.iva)/100),0);
+  const both=d.base!=null&&d.quota!=null;
+  const base=d.total!=null&&d.quota!=null?d.total-d.quota:d.base??(hasL?lb:null);
+  const amb=both?d.base+d.quota:hasL?la:d.base;
+  if(d.total==null)m.push(amb!=null?`No hi ha total. ${both?'Base + IVA':hasL?'Línies + IVA':'Base'} = ${e(amb)}.`:'Falta el total.');
+  else{if(both&&Math.abs(d.base+d.quota-d.total)>0.05)m.push(`Base + IVA = ${e(d.base+d.quota)}, però el total diu ${e(d.total)}.`);
+    if(hasL&&Math.abs(la-d.total)>0.05)m.push(`Les línies sumen ${e(la)} amb IVA, però el total diu ${e(d.total)} (diferència ${e(d.total-la)}). Revisa les línies.`)}
+  if(!d.data)m.push('Falta la data.');
+  const dup=docs.find(x=>x.id!==d.id&&d.numero&&x.numero===d.numero&&x.proveidor.toLowerCase()===d.proveidor.toLowerCase());
+  if(dup)m.push(`Ja hi ha un document ${d.numero} de ${d.proveidor} guardat${dup.grup&&dup.grup!==d.grup?' al grup «'+gName(dup.grup)+'»':''}.`);
+  return{base,amb,lb,la,m,ok:d.total!=null&&(both||hasL)};
+}
+const opt=(arr,v)=>arr.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+const allCats=()=>[...new Set([...CATS,...docs.map(d=>d.categoria),...docs.flatMap(d=>d.linies.map(l=>l.categoria))].filter(Boolean))];
+function lineHTML(l,i){return`<div class="ln" data-i="${i}"><div>
+  <input data-k="descripcio" value="${esc(l.descripcio)}" placeholder="Descripció" aria-label="Descripció">
+  <div class="f">
+   <div><label>Quant.</label><input data-k="quantitat" inputmode="decimal" value="${esc(l.quantitat)}"></div>
+   <div><label>Preu u. s/IVA</label><input data-k="preu" inputmode="decimal" value="${esc(l.preu)}"></div>
+   <div><label>IVA %</label><input data-k="iva" inputmode="decimal" value="${esc(l.iva)}"></div>
+   <div><label>Total s/IVA</label><input data-k="total" inputmode="decimal" value="${esc(l.total)}"></div>
+  </div>
+  <input data-k="categoria" list="cats" value="${esc(l.categoria)}" style="margin-top:6px" placeholder="Categoria del producte" aria-label="Categoria del producte">
+ </div><button class="del" data-del="${i}" aria-label="Esborra la línia">×</button></div>`}
+function rEdit(){
+  const d=draft,saved=docs.some(x=>x.id===d.id),v=x=>x==null?'':esc(x);
+  const th=(d._pages||[]).map(p=>`<img src="${p.url}" alt="">`).join('')+d.imgs.map(id=>`<img data-blob="${esc(id)}" alt="">`).join('')
+   +d.pdfs.map(id=>`<a data-blob="${esc(id)}" target="_blank" rel="noopener">Obre el PDF</a>`).join('');
+  $('#edit').innerHTML=`<h2 style="font-size:32px;margin:4px 0 12px">${saved?'Despesa guardada':'Revisa i desa'}</h2>
+  ${th?`<div class="thumbs" style="margin-bottom:12px">${th}</div>`:''}
+  <div class="card"><div class="grid">
+   <div class="full"><label>Establiment</label><input data-h="proveidor" value="${esc(d.proveidor)}" list="provs"></div>
+   <div><label>Categoria</label><input data-h="categoria" value="${esc(d.categoria)}" list="cats"></div>
+   <div><label>Grup</label><select data-h="grup">${grups.map(g=>`<option value="${esc(g.id)}"${g.id===d.grup?' selected':''}>${esc(g.nom)}</option>`).join('')}</select></div>
+   <div><label>Data</label><input type="date" data-h="data" value="${esc(d.data)}"></div>
+   <div><label>Hora</label><input type="time" data-h="hora" value="${esc(d.hora)}"></div>
+   <div class="full"><label>Concepte</label><input data-h="concepte" value="${esc(d.concepte)}" placeholder="Què s'ha comprat"></div>
+   <div><label>Base sense IVA</label><input data-h="base" inputmode="decimal" value="${v(d.base)}"></div>
+   <div><label>IVA (import)</label><input data-h="quota" inputmode="decimal" value="${v(d.quota)}"></div>
+   <div><label>Total pagat</label><input data-h="total" inputmode="decimal" value="${v(d.total)}"></div>
+   <div><label>Moneda</label><input data-h="moneda" value="${esc(d.moneda)}" maxlength="3" list="mons" autocapitalize="characters"></div>
+   <div><label>Pagat amb</label><select data-h="pagat"><option value="">Sense indicar</option>${Object.entries(PAY).map(([k,t])=>`<option value="${k}"${k===d.pagat?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
+   <div><label>Targeta acabada en</label><input data-h="targeta" inputmode="numeric" maxlength="4" value="${esc(d.targeta)}"></div>
+   <div><label>Tipus de document</label><select data-h="tipus">${opt(TIPUS,d.tipus)}</select></div>
+   <div><label>Número</label><input data-h="numero" value="${esc(d.numero)}"></div>
+   <div><label>NIF de l'establiment</label><input data-h="nif_proveidor" value="${esc(d.nif_proveidor)}"></div>
+   <div><label>Albarà</label><input data-h="albara" value="${esc(d.albara)}"></div>
+  </div>
+  <datalist id="provs">${[...new Set(docs.map(x=>x.proveidor))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+  <datalist id="cats">${allCats().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+  <datalist id="mons">${[...new Set(['EUR','USD','GBP','MXN','CHF',...docs.map(x=>x.moneda)])].map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>
+  <div id="chk"></div>
+  <details class="card"${d.linies.length?' open':''}><summary>Detall de línies <span class="mute" id="nl"></span></summary>
+   <p class="mute" style="margin:4px 0 0">Només cal per a factures amb productes. El total que compta és el de dalt.</p>
+   <div id="lines">${d.linies.map(lineHTML).join('')}</div>
+   <button class="ghost" id="addL" style="width:100%;margin-top:8px">+ Afegeix línia</button></details>
+  <div class="card"><label class="mute">Notes</label><input data-h="notes" value="${esc(d.notes)}"></div>
+  <div class="bar">${saved?'<button class="ghost" id="delD" style="color:var(--bad)">Esborra</button>':'<button class="ghost" id="cancel">Descarta</button>'}<button class="pri" id="save">${saved?'Desa canvis':'Desa'}</button></div>`;
+  rChk();snap();hydrate($('#edit'));
+}
+function rChk(){const d=draft,hasL=d.linies.length>0,c=calc(d);
+  $('#edit [data-h=base]').placeholder=hasL?fx(c.lb):'';$('#edit [data-h=quota]').placeholder=hasL?fx(c.la-c.lb):'';
+  $('#nl').textContent=hasL?`· ${d.linies.length} · ${money(c.lb,d.moneda)} s/IVA`:'· cap';
+  $('#chk').innerHTML=c.m.length?c.m.map(t=>`<div class="warn">${esc(t)}</div>`).join(''):c.ok?`<p class="good">✓ Els imports quadren amb el total (${esc(money(d.total,d.moneda))})</p>`:''}
+$('#edit').addEventListener('input',e=>{
+  const t=e.target,h=t.dataset.h;
+  if(h){
+    if(['total','base','quota'].includes(h))draft[h]=nn(t.value);
+    else if(h==='moneda'){const m=t.value.trim().toUpperCase();if(/^[A-Z]{3}$/.test(m))draft.moneda=m}
+    else if(h==='targeta'){draft.targeta=t.value=t.value.replace(/\D/g,'').slice(0,4);
+      if(draft._auto||!draft.pagat){const p=payFor(draft.targeta);if(p){draft.pagat=p;draft._auto=true;$('#edit [data-h=pagat]').value=p}}}
+    else{draft[h]=t.value;if(h==='pagat')draft._auto=false}
+    rChk();snap();return}
+  const ln=t.closest('.ln');if(ln&&t.dataset.k){const l=draft.linies[ln.dataset.i],k=t.dataset.k;
+    l[k]=['quantitat','preu','iva','total'].includes(k)?num(t.value):t.value;
+    if(k==='quantitat'||k==='preu'){const tot=ln.querySelector('[data-k=total]');l.total=r2(l.quantitat*l.preu);tot.value=l.total}
+    rChk();snap()}
+});
+$('#edit').addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.dataset.del!=null){draft.linies.splice(+t.dataset.del,1);rEdit()}
+  else if(t.id==='addL'){draft.linies.push(norm({linies:[{iva:21,categoria:draft.categoria}]}).linies[0]);rEdit();const ins=document.querySelectorAll('.ln [data-k=descripcio]');ins[ins.length-1]?.focus()}
+  else if(t.id==='cancel'){const q=draft._q;draft=null;snap();if(q)qDel(q);location.hash=back}
+  else if(t.id==='delD'){if(t.dataset.sure){const gone=[...draft.imgs,...draft.pdfs];await db.doc('docs/'+draft.id).delete().then(()=>gone.forEach(id=>assets.delete(id).catch(()=>{})),()=>toast('No s\'ha pogut esborrar'));draft=null;snap();location.hash='documents';toast('Despesa esborrada')}else{t.dataset.sure=1;t.textContent='Segur? Toca de nou'}}
+  else if(t.id==='save')save(t);
+  else if(t.id==='saveNo')save($('#save'),true);
+});
+async function save(btn,noImg){
+  if(!db){toast('Sense connexió a la base de dades');return}
+  if(!draft.proveidor.trim()){toast('Falta l\'establiment');return}
+  if(!grups.some(g=>g.id===draft.grup)){toast('Tria un grup');return}
+  btn.disabled=true;btn.textContent='Guardant…';
+  const d={...draft},q=d._q;
+  /* si una foto o un PDF no es pot pujar, no es guarda res: es torna a provar o es tria guardar sense */
+  if(assets&&!noImg&&(d._pages?.length||d._files?.length)){
+    for(const p of [...(d._pages||[]),...(d._files||[])]){try{p.aid||(p.aid=(await assets.upload(p.blob)).id)}catch(e){
+      btn.disabled=false;btn.textContent='Torna a provar';
+      if(!$('#saveNo'))btn.insertAdjacentHTML('beforebegin','<button class="ghost" id="saveNo">Desa sense el document</button>');
+      toast(online()?'No s\'ha pogut pujar el document. Torna-ho a provar.':'Sense cobertura: el document no s\'ha pogut pujar. Torna-ho a provar quan n\'hi hagi.');return}}
+    d.imgs=[...d.imgs,...(d._pages||[]).map(p=>p.aid)];d.pdfs=[...d.pdfs,...(d._files||[]).map(p=>p.aid)];
+  }
+  delete d._pages;delete d._files;delete d._q;delete d._auto;d.actualitzat=new Date().toISOString();
+  try{await db.doc('docs/'+d.id).set(d);toast('Guardat: '+d.proveidor+' · '+money(docTotal(d),d.moneda));draft=null;snap();if(q)qDel(q);
+    if(d.grup!==cur)setCur(d.grup);location.hash=back==='documents'?'documents':'escanejar'}
+  catch(e){btn.disabled=false;btn.textContent='Torna a provar';toast(online()?'No s\'ha pogut guardar':'Sense cobertura. Torna a provar quan n\'hi hagi; la despesa no es perd.')}
+}
+const open=id=>{const d=docs.find(x=>x.id===id);if(!d)return;draft=norm(JSON.parse(JSON.stringify(d)));back=view==='documents'?'documents':'escanejar';rEdit();location.hash='revisar'};
+
+/* ---------- llistes ---------- */
+const docTotal=d=>d.total??calc(d).amb??0;
+const docBase=d=>calc(d).base??docTotal(d);
+const payShort={empresa:'T. empresa',personal:'T. personal',efectiu:'Efectiu',banc:'Banc'};
+const docCard=d=>`<div class="card doc" data-open="${esc(d.id)}"><h3>${esc(d.proveidor)}</h3><span class="t num">${esc(money(docTotal(d),d.moneda))}</span>
+ <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc(payShort[d.pagat]||'')}${calc(d).m.length?' ⚠':''}</span></div>`;
+document.body.addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)open(c.dataset.open)});
+const months=()=>[...new Set(gdocs().map(d=>(d.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
+function fillM(sel,allLabel){const v=sel.value,ms=months();sel.innerHTML=`<option value="">${allLabel}</option>`+ms.map(m=>`<option value="${m}">${esc(mLabel(m))}</option>`).join('');sel.value=ms.includes(v)?v:''}
+function rRecent(){const r=gdocs().sort((a,b)=>(b.actualitzat||b.creat).localeCompare(a.actualitzat||a.creat)).slice(0,4);
+  $('#recent').innerHTML=r.length?r.map(docCard).join(''):cur?'<div class="empty">Aquest grup encara no té cap despesa.</div>':''}
+function rDocs(){fillM($('#mDoc'),'Tots els mesos');const q=$('#q').value.toLowerCase().trim(),m=$('#mDoc').value;
+  const l=gdocs().filter(d=>(!m||(d.data||'').startsWith(m))&&(!q||[d.proveidor,d.numero,d.concepte,d.categoria,...d.linies.map(x=>x.descripcio)].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
+  $('#docs').innerHTML=l.length?`<p class="mute">${l.length} ${l.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(l)))}</p>`+l.map(docCard).join(''):`<div class="empty">${cur?(gdocs().length?'Cap despesa coincideix.':'Aquest grup encara no té cap despesa.'):'Crea un grup per començar.'}</div>`}
+$('#q').oninput=rDocs;$('#mDoc').onchange=rDocs;
+
+/* taula amb una columna per moneda: rows = [etiqueta, {EUR:n,…}, classe] */
+function tbl(title,rows,curs,note){return`<div class="card"><h3>${esc(title)}</h3>${note?`<p class="mute" style="margin:0">${esc(note)}</p>`:''}<div class="scroll"><table>
+ ${curs.length>1?`<thead><tr><th></th>${curs.map(c=>`<th class="num">${esc(c)}</th>`).join('')}</tr></thead>`:''}<tbody>
+ ${rows.map(([k,v,cl])=>cl==='sec'?`<tr class="sec"><td colspan="${curs.length+1}">${esc(k)}</td></tr>`:`<tr class="${cl||''}"><td>${esc(k)}</td>${curs.map(c=>`<td class="num">${v[c]!=null?esc(money(v[c],c)):''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
+const add=(o,k,c,n)=>{(o[k]??={})[c]=(o[k][c]||0)+n};
+const sorted=o=>Object.entries(o).sort((a,b)=>Math.max(...Object.values(b[1]))-Math.max(...Object.values(a[1])));
+function period(){const m=$('#mRes').value;return gdocs().filter(d=>!m||(d.data||'').startsWith(m))}
+function rRes(){fillM($('#mRes'),'Tot el grup');const l=period();$('#prodBox').hidden=true;
+  if(!l.length){$('#res').innerHTML=`<div class="empty">${cur?'Sense despeses en aquest període.':'Crea un grup per començar.'}</div>`;return}
+  const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={};
+  for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
+    add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;add(pay,d.pagat||'',c,t);add(est,d.proveidor||'Sense nom',c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
+    for(const x of d.linies)add(lcat,x.categoria||'Altres',c,x.total)}
+  const one=curs.length===1?curs[0]:null,payRows=[...Object.keys(PAY),''].filter(k=>pay[k]).map(k=>[k?PAY[k]+(k==='personal'||k==='efectiu'?' · a retornar':''):'Sense indicar',pay[k]]);
+  $('#res').innerHTML=(one?`<div class="kpi"><div>Total amb IVA<b class="num" style="text-align:left">${esc(money(tot[one],one))}</b></div><div>Base sense IVA<b class="num" style="text-align:left">${esc(money(base[one],one))}</b></div>
+   <div>IVA<b class="num" style="text-align:left">${esc(money(tot[one]-base[one],one))}</b></div><div>Despeses<b>${l.length}</b></div></div>`:'')
+   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.')
+   +tbl('Per establiment',sorted(est).slice(0,15),curs)
+   +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).'):'');
+  $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
+$('#mRes').onchange=rRes;
+
+function rProd(){const q=$('#qp').value.toLowerCase().trim(),g={};
+  for(const d of period().sort((a,b)=>(a.data||'').localeCompare(b.data||'')))for(const x of d.linies){if(!x.descripcio||x.total<=0)continue;
+    const k=x.descripcio.trim().toUpperCase()+'|'+d.proveidor;(g[k]??=({n:x.descripcio,p:d.proveidor,u:x.unitat,c:d.moneda,h:[],q:0})).h.push({d:d.data,pr:x.preu});g[k].q+=x.quantitat}
+  const l=Object.values(g).filter(x=>!q||(x.n+' '+x.p).toLowerCase().includes(q)).sort((a,b)=>a.n.localeCompare(b.n));
+  $('#prod').innerHTML=l.length?l.map(x=>{const a=x.h.at(-1),b=x.h.at(-2),ch=b&&b.pr?(a.pr-b.pr)/b.pr*100:null;
+    return`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.p)}</td><td class="num">${esc(money(a.pr,x.c))}<br><span class="mute">${esc(fDate(a.d))}</span></td>
+    <td class="num ${ch>0.5?'up':ch<-0.5?'dn':''}">${ch==null?'—':(ch>0?'+':'')+fx(ch,1)+'%'}</td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td></tr>`}).join(''):'<tr><td colspan="5" class="empty">Cap producte coincideix.</td></tr>'}
+$('#qp').oninput=rProd;
+
+async function csv(rows,name){
+  const data='\uFEFF'+rows.map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  try{if(!dl)throw 0;await dl.save({filename:name,data});}catch(e){try{await navigator.clipboard.writeText(data);toast('CSV copiat al porta-retalls')}catch(_){toast('No s\'ha pogut exportar')}}}
+const fName=s=>(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+s+($('#mRes').value?' '+$('#mRes').value:'')+'.csv';
+$('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','Notes']];
+  for(const d of period().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))){const t=docTotal(d),b=docBase(d);
+    rows.push([gName(d.grup),d.data,d.hora,d.categoria,d.proveidor,d.nif_proveidor,d.tipus,d.numero,d.concepte,r2(b),r2(t-b),r2(t),d.moneda,PAY[d.pagat]||'',d.targeta,d.notes])}
+  csv(rows,fName('despeses'))};
+$('#csvL').onclick=()=>{const rows=[['Data','Establiment','Tipus','Número','Descripció','Categoria','Quantitat','Unitat','Preu s/IVA','IVA %','Total s/IVA','Moneda']];
+  for(const d of period())for(const x of d.linies)rows.push([d.data,d.proveidor,d.tipus,d.numero,x.descripcio,x.categoria,x.quantitat,x.unitat,x.preu,x.iva,x.total,d.moneda]);
+  csv(rows,fName('línies'))};
+
+/* ---------- dades en aquest aparell ---------- */
+const bUrl=new Map();
+async function hydrate(root){for(const el of root.querySelectorAll('[data-blob]')){const id=el.dataset.blob;let u=bUrl.get(id);
+  if(!u){const b=await assets.get(id).catch(()=>null);if(!b)continue;u=URL.createObjectURL(b);bUrl.set(id,u)}
+  if(el.tagName==='IMG')el.src=u;else el.href=u}}
+/* una base de dades local amb la mateixa forma que tenia la del núvol: doc(camí).set/update/delete i collection(nom).onSnapshot */
+const local=(()=>{
+  const mem={docs:new Map(),grups:new Map()},subs={docs:[],grups:[]};
+  const open=new Promise((res,rej)=>{try{const r=indexedDB.open('despeses-agrupades',1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('blobs')};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+  const run=(st,mode,fn)=>open.then(d=>new Promise((res,rej)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>res(q?.result);t.onerror=t.onabort=()=>rej(t.error)}));
+  const fire=c=>{const s={docs:[...mem[c].values()].map(v=>({data:()=>v}))};subs[c].forEach(f=>f(s))};
+  const ready=run('kv','readonly',s=>s.getAll()).then(all=>{for(const r of all||[])mem[r.c]?.set(r.id,r.v)});
+  const clone=v=>JSON.parse(JSON.stringify(v));
+  return{ready,
+   db:{doc:p=>{const[c,id]=p.split('/'),put=async v=>{await run('kv','readwrite',s=>s.put({c,id,v},p));mem[c].set(id,v);fire(c)};return{
+      set:v=>put(clone(v)),
+      update:async u=>{if(!mem[c].has(id))throw new Error('no existeix');return put({...mem[c].get(id),...clone(u)})},
+      delete:async()=>{await run('kv','readwrite',s=>s.delete(p));mem[c].delete(id);fire(c)}}},
+    collection:c=>({onSnapshot:(f,err)=>{subs[c].push(f);ready.then(()=>fire(c),err)}})},
+   assets:{upload:async b=>{const id=rid('b');await run('blobs','readwrite',s=>s.put(b,id));return{id}},
+    get:id=>run('blobs','readonly',s=>s.get(id)),delete:id=>run('blobs','readwrite',s=>s.delete(id))}}})();
+
+/* ---------- lectura amb Gemini (la clau és de cada persona i no surt de l'aparell si no és cap a Google) ---------- */
+const GEM='https://generativelanguage.googleapis.com/v1beta/models/';
+function gemKey(){return(LS.get('dg_gem')||'').trim()}
+let gemLite=false;
+async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
+  const parts=[{text:'Imatges: '+o.images.length+'.'}];
+  for(const b of o.images)parts.push({inline_data:{mime_type:b.type||'image/jpeg',data:(await toData(b)).split(',')[1]}});
+  const body=JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
+  const call=async m=>{const r=await fetch(GEM+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body,signal:o.signal});
+    const j=await r.json().catch(()=>null);
+    if(!r.ok)throw{code:r.status===429?'rate_limited':r.status===404?'model':[400,401,403].includes(r.status)?'key':'api',message:j?.error?.message||'HTTP '+r.status};
+    const t=(j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(!t)throw{code:'api',message:'resposta buida'};
+    return JSON.parse(t.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,''))};
+  /* si la clau no té el model gran, es fa servir el petit d'allà en endavant */
+  if(!gemLite)try{return await call('gemini-3.5-flash')}catch(e){if(e?.code!=='model')throw e;gemLite=true}
+  return call('gemini-3.5-flash-lite')}
+const rGem=()=>{$('#gemSt').textContent=gemKey()?'Desada':'Sense clau'};
+$('#gemK').value=gemKey();rGem();
+$('#gemK').oninput=e=>{LS.set('dg_gem',e.target.value.trim());rGem();rQueue();if(gemKey()){if(stOff===false&&!openId&&/clau de Gemini/.test($('#status').textContent))setSt('');pump()}};
+
+/* ---------- arrencada ---------- */
+db=local.db;assets=local.assets;sample={json:gemini};
+dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+rHead();route();rNet();
+idbOpen().then(async d=>{idb=d;const rows=await tx('readonly',s=>s.getAll())||[];
+  for(const r of rows){const blobs=(r.blobs||[]).filter(b=>b instanceof Blob);if(!blobs.length||queue.some(x=>x.id===r.id))continue;
+    const pg=Array.isArray(r.pages)&&r.pages.length&&r.pages.every(b=>b instanceof Blob)?r.pages:blobs.some(isPdf)?null:blobs;
+    queue.push({...r,blobs,pages:pg,state:r.state==='ready'&&r.out?'ready':r.state==='error'?'error':'wait',next:0,urls:(pg||[]).map(b=>URL.createObjectURL(b))})}
+  queue.sort((a,b)=>String(a.creat).localeCompare(String(b.creat)));
+  for(const it of queue)if(!rows.some(r=>r.id===it.id))qPut(it);
+  rQueue();pump()});
+{let nD=null;const tick=()=>{if(nD!=null)syncTxt=nD+(nD===1?' despesa':' despeses');$('#sync').textContent=online()?syncTxt:'Sense cobertura';refresh()},
+  err=()=>{db=null;gLoaded=true;syncTxt='No es poden guardar dades';rNet();refresh();toast('Aquest navegador no deixa guardar dades (potser és una finestra privada).')};
+ db.collection('grups').onSnapshot(s=>{grups=s.docs.map(x=>{const g=x.data();return{id:g.id,nom:String(g.nom||'Sense nom'),creat:g.creat||'',tancat:!!g.tancat}}).filter(g=>g.id);gLoaded=true;pickCur();tick()},err);
+ db.collection('docs').onSnapshot(s=>{docs=s.docs.map(x=>norm(x.data()));nD=docs.length;tick()},err);}
+/* demana al navegador que no esborri les dades per fer lloc, i instal·la la part que funciona sense connexió */
+try{navigator.storage?.persist?.()}catch(e){}
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
