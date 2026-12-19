@@ -32,6 +32,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 19 | Comprovar el caràcter de control del NIF (DNI, NIE i NIF d'entitat) i avisar a la revisió quan no és vàlid: a la prova real, 10 de 34 NIF van sortir mal llegits | Fet | Comprovar | pendent |
 | 20 | Quan Google diu que la clau de Gemini no té saldo, les lectures s'aturen a la primera amb un missatge clar, i els documents queden en espera sense gastar reintents; el mateix amb el límit diari d'una clau gratuïta, i si la clau no té un model es prova el següent | Fet (el límit diari i els models de recanvi, només amb errors simulats) | Comprovar | pendent |
 | 21 | Diverses targetes, cadascuna d'empresa o personal (abans només una d'empresa): la lectura tria sola la mena de targeta per les 4 xifres, i el resum per forma de pagament dona una fila per targeta | Fet | Comprovar | pendent |
+| 22 | Despesa pagada a mitges: un camp «D'això, en efectiu» (`en_efectiu`) diu quina part del total es va pagar en efectiu; el resum la suma a «Efectiu» i la resta a la targeta, i surt a l'exportació CSV. La lectura l'omple quan el document ho diu | Fet (la lectura, sense provar amb una clau real) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
