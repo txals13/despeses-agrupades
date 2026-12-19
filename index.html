@@ -475,7 +475,7 @@ Primer AGRUPA-LES per document:
 Retorna NOMÉS un objecte JSON, sense text abans ni després: {"documents":[DOCUMENT,…]}, on cada DOCUMENT té aquest esquema:
 {"pagines":[number] (els números de les imatges d'aquest document, en ordre de lectura),"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
 "categoria":${CATS.map(t=>JSON.stringify(t)).join('|')},"concepte":string,"moneda":string,"pagat":"targeta"|"efectiu"|"banc"|null,"targeta":string|null,"en_efectiu":number|null,
-"linies":[{"codi":string|null,"descripcio":string,"categoria":string,"quantitat":number,"unitat":"u"|"kg"|"l"|"m3","preu":number,"iva":number,"total":number}],
+"linies":[{"codi":string|null,"descripcio":string,"categoria":string,"quantitat":number,"unitat":"u"|"kg"|"l"|"m3","preu":number,"iva":number,"total":number}],"linies_amb_iva":boolean,
 "iva":[{"tipus":number,"base":number,"quota":number}],"base":number|null,"quota":number|null,"total":number|null,"notes":string}
 Regles:
 - proveidor = nom comercial de l'establiment o empresa que EMET el document, no el client.
@@ -487,8 +487,9 @@ Regles:
 - Números amb punt decimal, sense símbol de moneda.
 - base = import sense impostos, quota = import de l'IVA o impost, total = total pagat AMB impostos tal com surt imprès (amb propina si s'ha cobrat). Si només hi ha el total, base i quota null.
 - "iva" = taula de bases i quotes impresa al peu (buit si no n'hi ha).
-- linies: NOMÉS si el document detalla productes o conceptes amb el seu import (factures i albarans de proveïdor, subministraments). Per a un tiquet senzill, deixa-ho buit.
-- A cada línia: quantitat = unitats reals comprades (si hi ha columnes QUANT. i UNITATS, fes servir UNITATS; pes en kg si es ven a pes). preu = preu unitari SENSE IVA. total = import de la línia SENSE IVA després de descomptes. iva = percentatge (21, 10, 4...). categoria = tipus de producte, en una o dues paraules.
+- linies: SEMPRE que el document detalli productes, plats o conceptes amb el seu import, sigui factura, albarà, subministrament o tiquet de botiga, supermercat, bar o restaurant: una línia per cada un, totes, sense resumir-les. Buit només si el document no detalla res (un comprovant de targeta sol, un rebut amb només el total).
+- A cada línia: quantitat = unitats reals comprades (si hi ha columnes QUANT. i UNITATS, fes servir UNITATS; pes en kg si es ven a pes; 1 si no ho diu). preu = preu unitari. total = import de la línia després de descomptes, tal com surt imprès. iva = percentatge d'IVA o d'impost de la línia (21, 10, 4...); 0 si la línia n'està exempta o si el document no diu quin percentatge porta. categoria = tipus de producte, en una o dues paraules. codi = el codi o referència del producte si surt imprès.
+- linies_amb_iva = true si els imports de les línies ja porten l'IVA o l'impost a dins (tiquets on la suma de les línies és el total a pagar); false si l'impost se suma després (factures amb base i quota, i tiquets que sumen l'impost al peu, com "SUBTOTAL / TAX / TOTAL"). En aquest segon cas, iva de cada línia = el percentatge de l'impost del peu a les línies gravades i 0 a les exemptes. No converteixis els imports: copia'ls com surten.
 - Els descomptes en línia pròpia són línies amb total negatiu. Envasos, lloguer de comptador, terme fix i recàrrecs: línies pròpies.
 - Si a un document li falten pàgines que no hi són, total null i explica-ho a notes.
 - Si un valor no es llegeix bé, no l'inventis: posa null o 0 i explica-ho a notes. notes en català, curt.`;
@@ -673,7 +674,10 @@ function norm(o){
 }
 /* la lectura diu "targeta"; si és d'empresa o personal ho decideixen les targetes desades a Grups. La que no hi és, personal */
 const payFor=t=>{const l=cards();return l.length&&t.length===4?(l.find(c=>c.n===t)?.t==='empresa'?'empresa':'personal'):''};
-function fromAI(o){const d=norm(o),p=String(o?.pagat||'').toLowerCase();
+/* les línies es desen sense IVA: si la lectura diu que els imports del tiquet el porten a dins, es treu aquí (amb 4 decimals,
+   perquè la suma de moltes línies arrodonides no s'allunyi del total) */
+const noTax=o=>o?.linies_amb_iva&&Array.isArray(o.linies)?{...o,linies:o.linies.map(l=>{const f=1+num(l?.iva)/100,r=v=>v==null||f===1?v:Math.round(num(v)/f*1e4)/1e4;return{...l,preu:r(l?.preu),total:r(l?.total)}})}:o;
+function fromAI(o){o=noTax(o);const d=norm(o),p=String(o?.pagat||'').toLowerCase();
   d.pagat=p==='efectiu'?'efectiu':p==='banc'?'banc':p==='targeta'||d.targeta?payFor(d.targeta):'';d._auto=p!=='efectiu'&&p!=='banc';return d}
 
 /* ---------- revisió ---------- */

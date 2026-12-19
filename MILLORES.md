@@ -34,6 +34,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 21 | Diverses targetes, cadascuna d'empresa o personal (abans només una d'empresa): la lectura tria sola la mena de targeta per les 4 xifres, i el resum per forma de pagament dona una fila per targeta | Fet | Comprovar | pendent |
 | 22 | Despesa pagada a mitges: un camp «D'això, en efectiu» (`en_efectiu`) diu quina part del total es va pagar en efectiu; el resum la suma a «Efectiu» i la resta a la targeta, i surt a l'exportació CSV. La lectura l'omple quan el document ho diu | Fet (la lectura, sense provar amb una clau real) | Comprovar | pendent |
 | 23 | Quan una lectura falla i es tornarà a provar, l'app diu el motiu (Gemini ple o amb error, massa lectures seguides, resposta tallada, més de 3 minuts, sense connexió) en lloc de dir sempre «no hi ha prou cobertura»; el motiu també surt a la fila del document en espera | Fet (amb errors simulats) | Comprovar | pendent |
+| 24 | La lectura treu el detall de línies també dels tiquets (botiga, supermercat, bar, restaurant), no només de factures i albarans: la petició deia de deixar-lo buit «per a un tiquet senzill». La lectura diu si els imports de les línies porten l'IVA a dins (`linies_amb_iva`) i, si és així, l'app el treu en entrar, perquè les línies es desen sempre sense IVA | Fet (amb respostes simulades; falta veure-ho amb una clau real) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
