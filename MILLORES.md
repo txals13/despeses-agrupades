@@ -44,6 +44,16 @@ Per si es decideix al revés, portar-ho cap aquí:
 
 ## Notes
 
+- 2026-12-19. Primera prova amb una clau de Gemini real: «Comprova la lectura»
+  sobre 37 factures llargues d'un mateix majorista (d'1 a 62 línies), còpia de
+  Compres del bar. De les 34 que han tornat dades, les línies sumen el total
+  en 33 (a la còpia, en 6) i base + IVA dona el total en 33 (a la còpia, en 12,
+  amb 2 d'equivocades que ara surten bé). El detall de línies (millora 1) ja
+  es pot portar amb més confiança. El que ha anat pitjor: 3 lectures han
+  tornat buides sense avisar; el NIF ha sortit mal llegit en 10 de 34 (a la
+  còpia eren tots bons); en una factura rectificativa el número és el de la
+  factura que rectifica; i a una li falta una pàgina a les fotos. Per tant la
+  lectura nova no es pot desar a cegues damunt de les dades d'abans.
 - 2026-12-19. Comprovació de la lectura (14): provada només amb respostes
   simulades de Gemini. Llegeix cada document de la còpia per separat, de manera
   que comprova l'extracció de dades, no l'agrupació de fotos barrejades.
