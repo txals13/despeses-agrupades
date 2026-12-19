@@ -176,11 +176,6 @@ tr:last-child td{border-bottom:0}
   <p class="mute" style="margin:12px 0 0">Per recuperar-la, o per portar-hi les dades de Compres del bar, tria el fitxer .json. Si tornes a triar el mateix fitxer, no es duplica res.</p>
   <div class="inl"><input id="impNom" value="Importades" aria-label="Nom del grup per als documents sense grup" maxlength="60"><label class="fbtn">Tria el fitxer<input type="file" id="impF" accept=".json,application/json" hidden></label></div>
   <p id="impSt" style="margin:8px 0 0" role="status"></p></div>
- <div class="card"><h3>Comprova la lectura</h3>
-  <p class="mute" style="margin:0">Torna a llegir amb Gemini les fotos i els PDF d'una còpia .json i compara el que surt amb les dades que la còpia ja portava. No desa ni canvia cap despesa. Gasta una lectura de la teva clau per document i va a poc a poc per no passar del límit.</p>
-  <div class="inl"><label class="fbtn">Tria la còpia<input type="file" id="chkF" accept=".json,application/json" hidden></label><button class="ghost" id="chkStop" hidden>Atura</button></div>
-  <p id="chkSt" style="margin:8px 0 0" role="status"></p>
-  <div id="chkOut"></div></div>
  <div class="card"><h3>Targetes</h3>
   <p class="mute" style="margin:0">Afegeix les 4 últimes xifres de cada targeta i digues si és d'empresa o personal. Quan un tiquet porti una targeta, l'app triarà sola de quina mena és, i el resum donarà l'import de cada targeta per separat. Una targeta que no sigui a la llista compta com a personal. Es desa només en aquest aparell.</p>
   <div id="cardL"></div>
@@ -905,7 +900,7 @@ const DIA='La clau de Gemini ha arribat al límit gratuït d\'avui. Demà es pod
 const MODELS=['gemini-3.5-flash','gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
 let gemI=0;
 async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
-  const parts=[{text:'Imatges: '+o.images.length+'.'+(o.one?' Totes són pàgines d\'UN SOL document, en ordre: retorna un sol DOCUMENT.':'')}];let k=0;
+  const parts=[{text:'Imatges: '+o.images.length+'.'}];let k=0;
   for(const b of o.images){parts.push({text:'Imatge '+(++k)+':'});parts.push({inline_data:{mime_type:b.type||'image/jpeg',data:(await toData(b)).split(',')[1]}})}
   const body=JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
   const call=async m=>{const r=await fetch(GEM+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body,signal:o.signal});
@@ -934,115 +929,6 @@ function nifOk(v){const s=nifN(v),L='TRWAGMYFPDXBNJZSQVHLCKE';let m;
   if(m=/^[ABCDEFGHJNPQRSUVW](\d{7})([0-9A-J])$/.exec(s)){let a=0;for(let i=0;i<7;i++){let d=+m[1][i];if(i%2===0){d*=2;if(d>9)d-=9}a+=d}
     const c=(10-a%10)%10;return m[2]===String(c)||m[2]==='JABCDEFGHI'[c]}
   return null}
-
-/* ---------- comprovació de la lectura ---------- */
-/* Torna a llegir els documents d'una còpia, un per un, i compara el resultat amb el que la còpia deia.
-   No desa res: és per veure si la lectura d'ara és més fiable que la que va fer aquelles dades.
-   Es mira què quadra dins de cada document (línies i base + IVA amb el total) i quins camps coincideixen. */
-let chkRun=null,chkRows=[];
-const chkNum=(a,b)=>Math.abs(a-b)<0.011,chkTxt=(a,b)=>sq(a)===sq(b);
-const CHK=[['proveidor','Establiment',(a,b)=>{a=sq(a);b=sq(b);return a.includes(b)||b.includes(a)}],['nif_proveidor','NIF',(a,b)=>nifN(a)===nifN(b)],['numero','Número',chkTxt],['data','Data',(a,b)=>a===b],['total','Total',chkNum],['base','Base',chkNum],['quota','IVA',chkNum]];
-const chkIn=d=>{const la=d.linies.reduce((a,l)=>a+num(l.total)*(1+num(l.iva)/100),0);
-  return{lin:d.linies.length?d.total!=null&&Math.abs(la-d.total)<=0.05:null,biv:d.base!=null&&d.quota!=null&&d.total!=null?Math.abs(d.base+d.quota-d.total)<=0.05:null}};
-const chkCmp=(o,n)=>CHK.map(([k,lab,eq])=>{const a=o[k],b=n[k],ha=a!=null&&a!=='',hb=b!=null&&b!=='';return{lab,a,b,r:!ha&&!hb?'buit':!ha?'nou':hb&&eq(a,b)?'igual':'diferent'}});
-const chkVal=v=>v==null||v===''?'(buit)':typeof v==='number'?fx(v):String(v);
-function rCmp(){const box=$('#chkOut');if(!chkRows.length){box.innerHTML='';return}
-  const ok=chkRows.filter(r=>r.neu),cmp=ok.map(r=>chkCmp(r.old,r.neu)),io=ok.map(r=>chkIn(r.old)),inw=ok.map(r=>chkIn(r.neu));
-  const frac=(l,k)=>{const s=l.map(x=>x[k]).filter(v=>v!==null);return s.length?`${s.filter(Boolean).length} de ${s.length}`:'–'};
-  const yn=v=>v===null?'–':v?'<span class="good">sí</span>':'<span class="up">no</span>';
-  box.innerHTML=`<p style="margin:10px 0 4px"><b>${ok.length}</b> ${ok.length===1?'document rellegit':'documents rellegits'}${chkRows.length>ok.length?`, ${chkRows.length-ok.length} sense llegir`:''}.</p>
-   <div class="scroll"><table><thead><tr><th>Quadra dins del document</th><th class="num">A la còpia</th><th class="num">Ara</th></tr></thead><tbody>
-    <tr><td>Les línies sumen el total</td><td class="num">${frac(io,'lin')}</td><td class="num">${frac(inw,'lin')}</td></tr>
-    <tr><td>Base + IVA = total</td><td class="num">${frac(io,'biv')}</td><td class="num">${frac(inw,'biv')}</td></tr>
-    <tr><td>Porten línies</td><td class="num">${ok.filter(r=>r.old.linies.length).length}</td><td class="num">${ok.filter(r=>r.neu.linies.length).length}</td></tr></tbody></table></div>
-   <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Camp</th><th class="num">Igual que la còpia</th><th class="num">Diferent</th><th class="num">Nou</th></tr></thead><tbody>
-    ${CHK.map(([k,lab],i)=>{const c=cmp.map(x=>x[i].r),n=v=>c.filter(x=>x===v).length;return`<tr><td>${lab}</td><td class="num">${n('igual')}</td><td class="num">${n('diferent')||''}</td><td class="num">${n('nou')||''}</td></tr>`}).join('')}</tbody></table></div>
-   <p class="mute" style="margin:8px 0">«Diferent» no diu qui té raó: cal mirar el paper. «Nou» és un camp que la còpia tenia buit i ara s'ha llegit.</p>
-   ${chkRows.map(r=>{const o=r.old,head=`<b>${esc(o.proveidor||'Sense nom')}</b> <span class="mute">${esc([o.numero,fDate(o.data)].filter(Boolean).join(' · '))}</span>`;
-     if(!r.neu)return`<div style="border-top:1px solid var(--line);padding:8px 0">${head}<br><span class="up">${esc(r.err)}</span></div>`;
-     const c=chkCmp(o,r.neu).filter(x=>x.r==='diferent'||x.r==='nou'),a=chkIn(o),b=chkIn(r.neu);
-     return`<div style="border-top:1px solid var(--line);padding:8px 0">${head}<br><span class="mute">Línies quadren: ${yn(a.lin)} → ${yn(b.lin)} (${o.linies.length} → ${r.neu.linies.length} línies) · Base + IVA: ${yn(a.biv)} → ${yn(b.biv)}</span>
-      ${c.length?c.map(x=>`<br>${x.lab}: ${esc(chkVal(x.a))} → ${esc(chkVal(x.b))}${x.r==='nou'?' <span class="mute">(nou)</span>':''}${x.lab==='NIF'&&nifOk(x.b)===false?' <span class="up">(el nou no és un NIF vàlid)</span>':''}`).join(''):'<br><span class="good">Tots els camps coincideixen</span>'}
-      ${r.neu.notes?`<br><span class="mute">Nota de la lectura: ${esc(r.neu.notes)}</span>`:''}</div>`}).join('')}
-   ${chkRun?'':`${(n=>n?`<p class="mute" style="margin:10px 0 0">Pots desar la lectura nova a les despeses. S'agafen d'ara les línies, la taula d'IVA, la base i l'IVA que sumen el total, i els camps que eren buits. Un camp que ja tenia valor (establiment, NIF, número, data, total…) es queda com era encara que ara surti diferent: si el bo és el nou, canvia'l a mà obrint la despesa. Les despeses de la còpia que encara no siguin a l'app s'hi afegeixen amb les seves fotos.</p><button class="pri" id="chkSave" style="width:100%;margin-top:8px">Desa la lectura nova (${n} ${n===1?'despesa':'despeses'})</button>`:'')(chkRows.filter(r=>r.neu&&!r.done).length)}
-    <button class="ghost" id="chkCsv" style="width:100%;margin-top:10px">Exporta la comparació (CSV)</button>`}`}
-/* Desa el que ha sortit de la comprovació sense trepitjar el que ja era bo. La prova amb factures reals va ensenyar que
-   la lectura nova encerta molt més les línies i els imports, però a vegades llegeix malament el NIF o el número. Per
-   això de la lectura nova s'agafen les línies, la taula d'IVA, la base i l'IVA que sumen el total, i els camps que
-   eren buits; la resta es queda com era. La despesa que no és a l'app s'hi afegeix amb les fotos de la còpia. */
-async function chkApply(btn){const rows=chkRows.filter(r=>r.neu&&!r.done),empty=v=>v==null||v===''||(Array.isArray(v)&&!v.length);let ok=0,bad=0,g=null;
-  if(!db){toast('Sense connexió a la base de dades');return}
-  btn.disabled=true;
-  for(const r of rows){btn.textContent=`Desant ${ok+bad+1} de ${rows.length}…`;
-    try{const N=fromAI(r.ai);delete N._auto;
-      const ex=docs.find(x=>x.id===r.old.id)||dupOf(r.old)||dupOf(N),was=ex||r.old,n={...was};
-      /* el que era buit s'omple amb la lectura nova; el que ja tenia valor es queda, encara que la lectura digui una altra cosa */
-      for(const k of Object.keys(N))if(empty(was[k])&&!empty(N[k]))n[k]=N[k];
-      if(nifOk(was.nif_proveidor)===false&&nifOk(N.nif_proveidor))n.nif_proveidor=N.nif_proveidor;
-      /* base i IVA: la combinació que suma el total, primer la nova */
-      const T=n.total,fit=(b,q)=>b!=null&&q!=null&&T!=null&&Math.abs(b+q-T)<=0.05,bq=[[N.base,N.quota],[was.base,was.quota],[N.base,was.quota],[was.base,N.quota]].find(x=>fit(...x));
-      if(bq)[n.base,n.quota]=bq;
-      /* línies i taula d'IVA: les noves, si no és que les d'abans sumaven el total i les noves no */
-      const sums=d=>chkIn({...d,total:T}).lin;
-      if(N.linies.length&&(sums(N)||!sums(was)))n.linies=N.linies;
-      if(N.iva.length)n.iva=N.iva;
-      if(ex){n.grup=ex.grup;n.imgs=ex.imgs;n.pdfs=ex.pdfs}
-      else{let gid=grups.find(y=>y.id===r.old.grup)?.id||(r.gnom&&grups.find(y=>gKey(y.nom)===gKey(r.gnom))?.id)||(grups.some(y=>y.id===cur)?cur:'');
-        if(!gid){g=g||await newGroup(r.gnom||'Importades');if(!g)throw 0;gid=g.id}
-        n.grup=gid;n.imgs=[];n.pdfs=[];for(const b of r.blobs)(isPdf(b)?n.pdfs:n.imgs).push((await assets.upload(b)).id)}
-      n.actualitzat=new Date().toISOString();
-      await db.doc('docs/'+n.id).set(n);r.done=true;ok++}
-    catch(e){bad++}}
-  rCmp();$('#chkSt').textContent=`${ok} ${ok===1?'despesa desada':'despeses desades'} amb la lectura nova.${bad?` ${bad} no s'han pogut desar: torna-hi.`:''}`}
-async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
-  if(chkRun)return;
-  if(!gemKey()){st('Falta la clau de Gemini: posa-la més amunt.');return}
-  if(!online()){st('Sense cobertura no es pot llegir.');return}
-  let o;try{o=JSON.parse(await file.text())}catch(e){st('Aquest fitxer no és una còpia vàlida.');return}
-  const pics=(a,p)=>(Array.isArray(a)?a:[]).filter(s=>typeof s==='string'&&s.startsWith(p)).map(dataBlob).filter(Boolean);
-  const list=((Array.isArray(o)?o:o?.docs)||[]).filter(x=>x&&typeof x==='object').map(raw=>({raw,blobs:[...pics(raw.fotos,'data:image/'),...pics(raw.fitxers,'data:application/pdf')]})).filter(x=>x.blobs.length);
-  if(!list.length){st('La còpia no porta cap foto ni PDF per tornar a llegir.');return}
-  const gnoms=Object.fromEntries((Array.isArray(o?.grups)?o.grups:[]).filter(y=>y&&y.id&&y.nom).map(y=>[y.id,String(y.nom)]));
-  const run=chkRun={stop:false,ac:null},nap=async ms=>{for(let t=0;t<ms&&!run.stop;t+=500)await new Promise(r=>setTimeout(r,500))};
-  chkRows=[];$('#chkStop').hidden=false;$('#chkF').parentNode.classList.add('off');rCmp();
-  for(const[i,x]of list.entries()){
-    const old=norm({...x.raw,imgs:[],pdfs:[]});let neu=null,ai=null,err='';
-    for(let t=0;t<3&&!neu&&!run.stop;t++){
-      st(`Llegint ${i+1} de ${list.length}: ${old.proveidor||'sense nom'}…`);let code='';
-      try{const imgs=[];for(const b of x.blobs){if(isPdf(b))imgs.push(...await pdfPages(b));else imgs.push(b)}
-        run.ac=new AbortController();const tm=setTimeout(()=>run.ac.abort(),180000);let out;
-        try{out=await sample.json(PROMPT,{images:imgs,one:true,signal:run.ac.signal})}finally{clearTimeout(tm)}
-        const d=(Array.isArray(out?.documents)?out.documents:[out]).find(y=>y&&typeof y==='object');if(!d)throw{code:'api'};
-        const nd=norm(d);
-        /* una resposta sense establiment, total ni línies no és una lectura: es torna a provar */
-        if(!nd.proveidor&&nd.total==null&&!nd.linies.length)throw{code:'buida'};
-        neu=nd;ai=d}
-      catch(e){code=e?.code||'';err=code==='saldo'?SALDO.replace(' Els documents queden en espera.',''):code==='dia'?DIA.replace('; els documents queden en espera',''):code==='key'?'Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida'):code==='pdf'?'No s\'ha pogut obrir el PDF.':code==='pdflib'?'No s\'ha pogut carregar el lector de PDF.':code==='rate_limited'?'Gemini diu que hi ha massa lectures seguides.':code==='buida'?'La lectura ha tornat buida.':'No s\'ha pogut llegir'+(e?.message?': '+e.message:'.')}
-      if(code==='saldo'||code==='dia')run.stop=true;
-      if(neu||run.stop||code==='pdf')break;
-      /* una petició rebutjada abans d'haver-ne llegit cap és cosa de la clau: no cal provar la resta */
-      if(code==='key'){if(!chkRows.some(r=>r.neu))run.stop=true;break}
-      if(t<2){st(`${err} Es torna a provar d'aquí a ${code==='rate_limited'?'un minut':'uns segons'}…`);await nap(code==='rate_limited'?60000:5000)}
-    }
-    if(run.user&&!neu)break;
-    chkRows.push({old,neu,ai,err,blobs:x.blobs,gnom:gnoms[x.raw.grup]||''});rCmp();
-    if(run.stop)break;
-    if(i<list.length-1)await nap(4000);
-  }
-  const n=chkRows.filter(r=>r.neu).length;chkRun=null;$('#chkStop').hidden=true;$('#chkF').parentNode.classList.remove('off');rCmp();
-  st(run.user?`Aturat: ${n} de ${list.length} documents rellegits.`:run.stop?`S'ha aturat: ${chkRows.at(-1)?.err||''}`:`Fet: ${n} de ${list.length} documents rellegits.`)}
-$('#chkF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)checkFile(f)};
-$('#chkStop').onclick=()=>{if(chkRun){chkRun.stop=chkRun.user=true;chkRun.ac?.abort();$('#chkSt').textContent='Aturant…'}};
-$('#chkOut').onclick=e=>{const t=e.target;
-  if(t.id==='chkSave'){if(t.dataset.sure)chkApply(t);else{t.dataset.sure=1;t.textContent='Segur? Les línies d\'abans se substitueixen. Toca de nou'}return}
-  if(t.id!=='chkCsv')return;
-  const rows=[['Establiment','Número','Data','Camp','A la còpia','Ara','Resultat']],sn=v=>v===null?'':v?'sí':'no';
-  for(const r of chkRows){const o=r.old,h=[o.proveidor,o.numero,o.data];
-    if(!r.neu){rows.push([...h,'Lectura','','',r.err]);continue}
-    const a=chkIn(o),b=chkIn(r.neu);
-    for(const x of chkCmp(o,r.neu))rows.push([...h,x.lab,x.a??'',x.b??'',x.r]);
-    rows.push([...h,'Línies sumen el total',sn(a.lin),sn(b.lin),''],[...h,'Base + IVA = total',sn(a.biv),sn(b.biv),''],[...h,'Nombre de línies',o.linies.length,r.neu.linies.length,''],[...h,'Nota de la lectura','',r.neu.notes,''])}
-  csv(rows,'comprovació de la lectura '+today()+'.csv')};
 
 /* ---------- arrencada ---------- */
 db=local.db;assets=local.assets;sample={json:gemini};
