@@ -129,6 +129,7 @@ details.card summary{cursor:pointer;font:700 22px "Barlow Condensed",sans-serif;
 </style>
 <section class="view" id="v-documents">
  <div class="tools"><input id="q" placeholder="Cerca establiment, concepte o número" type="search"><select id="mDoc" aria-label="Mes"></select></div>
+ <div class="filt"><select id="oDoc" aria-label="Ordre de la llista"><option value="data-">Més noves primer</option><option value="data+">Més antigues primer</option><option value="total-">Import: de més a menys</option><option value="total+">Import: de menys a més</option><option value="prov+">Establiment: A–Z</option><option value="cat+">Categoria: A–Z</option><option value="num+">Número de document</option><option value="creat-">Últimes entrades a l'app</option></select></div>
  <div id="docs"></div>
 </section>
 
@@ -844,10 +845,15 @@ const months=()=>[...new Set(gdocs().map(d=>(d.data||'').slice(0,7)).filter(Bool
 function fillM(sel,allLabel){const v=sel.value,ms=months();sel.innerHTML=`<option value="">${allLabel}</option>`+ms.map(m=>`<option value="${m}">${esc(mLabel(m))}</option>`).join('');sel.value=ms.includes(v)?v:''}
 function rRecent(){const r=gdocs().sort((a,b)=>(b.actualitzat||b.creat).localeCompare(a.actualitzat||a.creat)).slice(0,4);
   $('#recent').innerHTML=r.length?r.map(docCard).join(''):cur?'<div class="empty">Aquest grup encara no té cap despesa.</div>':''}
-function rDocs(){fillM($('#mDoc'),'Tots els mesos');const q=$('#q').value.toLowerCase().trim(),m=$('#mDoc').value;
+function rDocs(){fillM($('#mDoc'),'Tots els mesos');const en=estNames(docs),q=$('#q').value.toLowerCase().trim(),m=$('#mDoc').value;
   const l=gdocs().filter(d=>(!m||(d.data||'').startsWith(m))&&(!q||[d.proveidor,d.numero,d.concepte,d.categoria,...d.linies.map(x=>x.descripcio)].join(' ').toLowerCase().includes(q))).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
+  /* l'ordre triat es recorda en aquest aparell; a igualtat, mana la data (més noves primer) */
+  const o=$('#oDoc').value,sg=o.endsWith('-')?-1:1,tx=(x,y)=>String(x||'').localeCompare(String(y||''),'ca',{sensitivity:'base',numeric:true}),
+    cmp={data:(a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora),total:(a,b)=>docTotal(a)-docTotal(b),prov:(a,b)=>tx(en(a),en(b)),cat:(a,b)=>tx(a.categoria,b.categoria),num:(a,b)=>tx(a.numero,b.numero),creat:(a,b)=>tx(a.creat,b.creat)}[o.slice(0,-1)];
+  if(cmp&&o!=='data-')l.sort((a,b)=>sg*cmp(a,b));
   $('#docs').innerHTML=l.length?`<p class="mute">${l.length} ${l.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(l)))}</p>`+l.map(docCard).join(''):`<div class="empty">${cur?(gdocs().length?'Cap despesa coincideix.':'Aquest grup encara no té cap despesa.'):'Crea un grup per començar.'}</div>`}
 $('#q').oninput=rDocs;$('#mDoc').onchange=rDocs;
+{const s=$('#oDoc'),v=LS.get('dg_ord');if(v&&[...s.options].some(o=>o.value===v))s.value=v;s.onchange=()=>{LS.set('dg_ord',s.value);rDocs()}}
 
 /* Ordre de les taules del resum. srt[taula]={c:columna,d:1|-1}; mentre no es toca cap capçalera, cada taula surt amb
    l'ordre de sempre. El primer toc ordena els textos de la A a la Z i els números de més a menys; el segon ho gira. */
