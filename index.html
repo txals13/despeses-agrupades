@@ -135,6 +135,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-bottom:1px solid var(--line);padding:6px 4px}
 td{border-bottom:1px solid var(--line);padding:8px 4px;vertical-align:top}
 tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.hs{all:unset;cursor:pointer;padding:8px 0;display:inline-block}
+.hs:focus-visible{outline:2px solid var(--pool2);outline-offset:2px;border-radius:4px}
+th[aria-sort] .hs{color:var(--ink);font-weight:700}
 tr.sec td{font-size:13px;color:var(--mute);padding-top:14px}
 tr:last-child td{border-bottom:0}
 .up{color:var(--bad)}.dn{color:var(--ok)}
@@ -152,10 +155,10 @@ tr:last-child td{border-bottom:0}
   <div class="card"><h3>Productes</h3>
    <div class="filt" style="margin:6px 0"><input id="qp" type="search" placeholder="Cerca producte (p.ex. cervesa, llet…)"><select id="fLcat" aria-label="Filtra per categoria de producte"></select></div>
    <p class="mute" id="prodSum" style="margin:0 0 4px" role="status"></p>
-   <div class="scroll"><table><thead><tr><th>Producte</th><th class="num">Comprat</th><th class="num">Total s/IVA</th></tr></thead><tbody id="prodT"></tbody></table></div>
+   <div class="scroll"><table><thead id="prodTH"></thead><tbody id="prodT"></tbody></table></div>
    <button class="ghost" id="prodMore" style="width:100%;margin-top:8px" hidden></button>
    <h3 style="margin-top:16px">Preus de productes</h3>
-   <div class="scroll"><table><thead><tr><th>Producte</th><th>Establiment</th><th class="num">Últim preu</th><th class="num">Canvi</th><th class="num">Comprat</th></tr></thead><tbody id="prod"></tbody></table></div>
+   <div class="scroll"><table><thead id="prodH"></thead><tbody id="prod"></tbody></table></div>
    <button class="ghost" id="csvL" style="width:100%;margin-top:10px">Exporta CSV de línies</button></div>
  </div>
 </section>
@@ -830,9 +833,17 @@ function rDocs(){fillM($('#mDoc'),'Tots els mesos');const q=$('#q').value.toLowe
   $('#docs').innerHTML=l.length?`<p class="mute">${l.length} ${l.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(l)))}</p>`+l.map(docCard).join(''):`<div class="empty">${cur?(gdocs().length?'Cap despesa coincideix.':'Aquest grup encara no té cap despesa.'):'Crea un grup per començar.'}</div>`}
 $('#q').oninput=rDocs;$('#mDoc').onchange=rDocs;
 
-/* taula amb una columna per moneda: rows = [etiqueta, {EUR:n,…}, classe] */
-function tbl(title,rows,curs,note){return`<div class="card"><h3>${esc(title)}</h3>${note?`<p class="mute" style="margin:0">${esc(note)}</p>`:''}<div class="scroll"><table>
- ${curs.length>1?`<thead><tr><th></th>${curs.map(c=>`<th class="num">${esc(c)}</th>`).join('')}</tr></thead>`:''}<tbody>
+/* Ordre de les taules del resum. srt[taula]={c:columna,d:1|-1}; mentre no es toca cap capçalera, cada taula surt amb
+   l'ordre de sempre. El primer toc ordena els textos de la A a la Z i els números de més a menys; el segon ho gira. */
+const srt={};
+const hs=(id,i,lab,n)=>{const s=srt[id],on=s&&s.c===i;return`<th${n?' class="num"':''}${on?` aria-sort="${s.d>0?'ascending':'descending'}"`:''}><button class="hs" data-srt="${id}:${i}:${n?1:''}" title="Ordena per aquesta columna">${esc(lab)}${on?(s.d>0?' ▲':' ▼'):''}</button></th>`};
+const srtBy=(id,l,get)=>{const s=srt[id];return s?[...l].sort((a,b)=>{const x=get(a,s.c),y=get(b,s.c);return s.d*(typeof x==='string'?x.localeCompare(String(y),'ca',{sensitivity:'base'}):(x??-Infinity)-(y??-Infinity))}):l};
+/* taula amb una columna per moneda: rows = [etiqueta, {EUR:n,…}, classe]. Les files de secció i de total no es mouen:
+   s'ordena cada tram de files que hi ha entremig */
+function tbl(title,rows,curs,note,id,head){const out=[];let run=[];const flush=()=>{out.push(...srtBy(id,run,(r,c)=>c?r[1][curs[c-1]]??null:r[0]));run=[]};
+ for(const r of rows){if(r[2]==='sec'||r[2]==='tot'){flush();out.push(r)}else run.push(r)}flush();rows=out;
+ return`<div class="card"><h3>${esc(title)}</h3>${note?`<p class="mute" style="margin:0">${esc(note)}</p>`:''}<div class="scroll"><table>
+ <thead><tr>${hs(id,0,head)}${curs.map((c,j)=>hs(id,j+1,curs.length>1?c:'Import',1)).join('')}</tr></thead><tbody>
  ${rows.map(([k,v,cl])=>cl==='sec'?`<tr class="sec"><td colspan="${curs.length+1}">${esc(k)}</td></tr>`:`<tr class="${cl||''}"><td>${esc(k)}</td>${curs.map(c=>`<td class="num">${v[c]!=null?esc(money(v[c],c)):''}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`}
 const add=(o,k,c,n)=>{(o[k]??={})[c]=(o[k][c]||0)+n};
 const sorted=o=>Object.entries(o).sort((a,b)=>Math.max(...Object.values(b[1]))-Math.max(...Object.values(a[1])));
@@ -880,12 +891,14 @@ function rRes(){fillPer();rFilt();const l=period();$('#prodBox').hidden=true;
   const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:'')+(p==='personal'||p==='efectiu'?' · a retornar':''):'Sense indicar',pay[k]]});
   $('#res').innerHTML=(one?`<div class="kpi"><div>Total amb IVA<b class="num" style="text-align:left">${esc(money(tot[one],one))}</b></div><div>Base sense IVA<b class="num" style="text-align:left">${esc(money(base[one],one))}</b></div>
    <div>IVA<b class="num" style="text-align:left">${esc(money(tot[one]-base[one],one))}</b></div><div>Despeses<b>${l.length}</b></div></div>`:'')
-   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.')
-   +tbl('Per establiment',sorted(est).slice(0,15),curs)
-   +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).'):'');
+   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
+   +tbl('Per establiment',sorted(est).slice(0,15),curs,'','re','Establiment')
+   +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
   $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
 for(const s of['#mRes','#fEst','#fCat','#fPay','#dFrom','#dTo'])$(s).onchange=rRes;
 $('#fClr').onclick=()=>{for(const s of['#fEst','#fCat','#fPay'])$(s).value='';rRes()};
+$('#v-resum').addEventListener('click',e=>{const b=e.target.closest('[data-srt]');if(!b)return;const k=b.dataset.srt,[id,i,n]=k.split(':'),s=srt[id];
+  srt[id]=s&&s.c===+i?{c:+i,d:-s.d}:{c:+i,d:n?-1:1};rRes();$(`[data-srt="${k}"]`)?.focus()});
 
 /* línies de les despeses filtrades que passen la cerca i la categoria de producte: [{d, x, p (establiment)}] */
 function pLines(){const q=$('#qp').value.toLowerCase().trim(),lc=$('#fLcat').value,en=estNames(docs),out=[];
@@ -898,11 +911,14 @@ function rProd(){fSel($('#fLcat'),'Totes les categories de producte',[...new Set
   for(const{d,x,p}of L){const kt=x.descripcio.trim().toUpperCase()+'|'+d.moneda,o=t[kt]??=({n:x.descripcio.trim(),c:d.moneda,u:x.unitat,q:0,s:0});o.q+=x.quantitat;o.s+=num(x.total);sum[d.moneda]=(sum[d.moneda]||0)+num(x.total);
     if(x.total<=0)continue;
     const k=x.descripcio.trim().toUpperCase()+'|'+p;(g[k]??=({n:x.descripcio,p,u:x.unitat,c:d.moneda,h:[],q:0})).h.push({d:d.data,pr:x.preu});g[k].q+=x.quantitat}
-  const T=Object.values(t).sort((a,b)=>b.s-a.s||a.n.localeCompare(b.n)),N=25,show=prodAll?T:T.slice(0,N);
+  const T=srtBy('pt',Object.values(t).sort((a,b)=>b.s-a.s||a.n.localeCompare(b.n)),(x,c)=>[x.n,x.q,x.s][c]),N=25,show=prodAll?T:T.slice(0,N);
+  $('#prodTH').innerHTML=`<tr>${hs('pt',0,'Producte')}${hs('pt',1,'Comprat',1)}${hs('pt',2,'Total s/IVA',1)}</tr>`;
   $('#prodSum').textContent=T.length?`${T.length} ${T.length===1?'producte':'productes'} · ${totTxt(sum)} sense IVA`:'';
   $('#prodT').innerHTML=show.length?show.map(x=>`<tr><td><b>${esc(x.n)}</b></td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td><td class="num">${esc(money(x.s,x.c))}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">Cap producte coincideix.</td></tr>';
   $('#prodMore').hidden=T.length<=N;$('#prodMore').textContent=prodAll?`Mostra només els ${N} primers`:`Mostra'ls tots (${T.length})`;
-  const l=Object.values(g).sort((a,b)=>a.n.localeCompare(b.n));
+  const chg=x=>{const a=x.h.at(-1),b=x.h.at(-2);return b&&b.pr?(a.pr-b.pr)/b.pr*100:null};
+  const l=srtBy('pp',Object.values(g).sort((a,b)=>a.n.localeCompare(b.n)),(x,c)=>[x.n,x.p,x.h.at(-1).pr,chg(x),x.q][c]);
+  $('#prodH').innerHTML=`<tr>${hs('pp',0,'Producte')}${hs('pp',1,'Establiment')}${hs('pp',2,'Últim preu',1)}${hs('pp',3,'Canvi',1)}${hs('pp',4,'Comprat',1)}</tr>`;
   $('#prod').innerHTML=l.length?l.map(x=>{const a=x.h.at(-1),b=x.h.at(-2),ch=b&&b.pr?(a.pr-b.pr)/b.pr*100:null;
     return`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.p)}</td><td class="num">${esc(money(a.pr,x.c))}<br><span class="mute">${esc(fDate(a.d))}</span></td>
     <td class="num ${ch>0.5?'up':ch<-0.5?'dn':''}">${ch==null?'—':(ch>0?'+':'')+fx(ch,1)+'%'}</td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td></tr>`}).join(''):'<tr><td colspan="5" class="empty">Cap producte coincideix.</td></tr>'}

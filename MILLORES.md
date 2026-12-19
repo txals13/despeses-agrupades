@@ -37,6 +37,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 24 | La lectura treu el detall de línies també dels tiquets (botiga, supermercat, bar, restaurant), no només de factures i albarans: la petició deia de deixar-lo buit «per a un tiquet senzill». La lectura diu si els imports de les línies porten l'IVA a dins (`linies_amb_iva`) i, si és així, l'app el treu en entrar, perquè les línies es desen sempre sense IVA | Fet (amb respostes simulades; falta veure-ho amb una clau real) | Comprovar | pendent |
 | 25 | Filtres al resum: a més del mes, per establiment, categoria i forma de pagament (tot el resum i les exportacions CSV els segueixen), i una taula de totals per producte (quantitat i import sense IVA, de més a menys) amb cerca i filtre per categoria de producte | Fet | Comprovar | pendent |
 | 26 | Període del resum: a més de tot el grup o un mes, es pot triar un any, un trimestre o un interval entre dues dates; es combina amb els altres filtres i les exportacions CSV el segueixen | Fet | Comprovar | pendent |
+| 27 | Les taules del resum s'ordenen tocant la capçalera de la columna (textos de la A a la Z, números de més a menys; un segon toc ho gira); les files de secció i de total no es mouen | Fet | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
