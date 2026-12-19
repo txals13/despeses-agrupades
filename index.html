@@ -566,6 +566,14 @@ function separate(it){if(!canSplit(it)||draft?._q===it.id)return;
   queue.splice(queue.indexOf(it),1,...res);tx('readwrite',s=>s.delete(it.id));res.forEach(qPut);rQueue();
   toast(res[0].state==='ready'?`Separat en ${res.length} documents.`:`Separat en ${res.length} pàgines; es tornen a llegir una per una.`);
   if(res[0].state==='wait'){if(online())pump();else plan()}}
+/* Per què ha fallat una lectura, en paraules. Abans tot el que no era la clau es deia «no hi ha prou cobertura»,
+   també quan hi havia cobertura i era Gemini qui anava ple, trigava massa o tornava una resposta tallada. */
+const whyTxt=e=>e?.name==='AbortError'?'Gemini ha trigat més de 3 minuts a respondre'
+  :e?.code==='rate_limited'?'la clau ha fet massa lectures seguides i Gemini demana esperar'
+  :e?.code==='api'?'Gemini ha tornat un error'+(e.message?': '+String(e.message).slice(0,160).replace(/[.\s]+$/,''):'')
+  :e?.code==='pdflib'?'no s\'ha pogut carregar el lector de PDF'
+  :e instanceof SyntaxError?'la resposta de Gemini ha arribat tallada o mal formada'
+  :e instanceof TypeError?'no s\'ha pogut connectar amb Gemini':'error inesperat'+(e?.message?': '+String(e.message).slice(0,160):'');
 async function readItem(it){
   it.state='reading';rQueue();
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),180000),one=it.blobs.some(isPdf)||!!it.solo,was=it.id;let list=null;
@@ -575,13 +583,13 @@ async function readItem(it){
     list=(Array.isArray(out?.documents)?out.documents:[out]).filter(x=>x&&typeof x==='object');
     if(!list.length)throw{code:'api'};
   }catch(e){
-    list=null;
+    list=null;it.why=whyTxt(e);
     if(e?.code==='nokey'){it.state='wait';it.next=0}
     else if(e?.code==='saldo'||e?.code==='dia'){it.state='wait';it.next=0;gemStop=e.code==='dia'?DIA:SALDO}
     else if(e?.code==='key'){it.state='error';it.err='Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida')}
     else if(e?.code==='pdf'){it.state='error';it.err='No s\'ha pogut obrir el PDF. Potser té contrasenya o està malmès.'}
     else if(!online()){it.state='wait';it.next=0}
-    else if((it.tries=(it.tries||0)+1)>=3){it.state='error';it.err=e?.code==='pdflib'?'No s\'ha pogut carregar el lector de PDF. Torna-hi amb millor connexió.':'No s\'ha pogut llegir. Torna-hi, o fes una foto més nítida, plana i amb bona llum.'}
+    else if((it.tries=(it.tries||0)+1)>=3){it.state='error';it.err=e?.code==='pdflib'?'No s\'ha pogut carregar el lector de PDF. Torna-hi amb millor connexió.':'No s\'ha pogut llegir després de tres intents ('+it.why+'). Torna-hi, o fes una foto més nítida, plana i amb bona llum.'}
     else{it.state='wait';it.next=Date.now()+(e?.code==='rate_limited'?90000:45000)}
   }
   clearTimeout(tm);
@@ -594,7 +602,7 @@ async function readItem(it){
   const name=made[0].out?.proveidor?': '+made[0].out.proveidor:'',many=made.length>1||lotSt,
     left=made.length-joined,txt=!list?'':left>1||(many&&!joined)?(made.length>1?`Les fotos s'han agrupat en ${left} documents. `:'Document llegit. ')+'Revisa\'ls a la llista.':joined?'Document llegit i unit amb un altre que ja era a la llista.':'Document llegit'+name+'. Ja el pots revisar.';
   if(mine){openId=null;
-    if(!list)setSt(gemStop||(it.state==='error'?it.err:'No hi ha prou cobertura. El document queda en espera i es tornarà a provar sol.'));
+    if(!list)setSt(gemStop||(it.state==='error'?it.err:!online()?'Sense cobertura. El document queda en espera i es llegirà sol quan torni.':'No s\'ha pogut llegir ara: '+it.why+'. El document queda en espera i es tornarà a provar sol.'));
     else if(made.length===1&&alive.length===1&&!joined){setSt('');if(!draft&&view==='escanejar')openQ(alive[0].id);else toast(txt)}
     else setSt(txt)}
   else if(list){toast(txt);if(lotSt&&!queue.some(x=>x.state==='wait'||x.state==='reading')){lotSt=false;setSt('')}}
@@ -616,7 +624,7 @@ function rQueue(){
    (idb||!queue.some(x=>x.state!=='ready')?'':'<div class="warn">Aquest navegador no pot guardar els documents en espera. No tanquis l\'app fins que s\'hagin llegit.</div>')+
    queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,dup=it.state==='ready'?dupOf(o):null,
      what=it.name||(pdf?'PDF':(n>1?n+' pàgines':'1 pàgina')),g=it.grup&&it.grup!==cur?' · '+gName(it.grup):'',
-     info=it.state==='ready'&&o?.proveidor?o.proveidor+(n>1?' · '+n+' pàgines':'')+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g;
+     info=it.state==='ready'&&o?.proveidor?o.proveidor+(n>1?' · '+n+' pàgines':'')+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g+(it.state==='wait'&&it.tries&&it.why?' · '+it.why:'');
     return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${dup?'error':it.state}${it.state==='reading'?' busy':''}">${dup?'Repetit':esc(lab(it))}</span><div class="mute">${esc(info)}${dup?'<br>Ja és guardat: '+esc(dupTxt(dup)):''}</div></div>
     <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>${canSplit(it)?`<button class="ghost" data-qs="${esc(it.id)}">Separa</button>`:''}`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
     <button class="x${it.sure?' sure':''}" data-qx="${esc(it.id)}" aria-label="Esborra el document en espera">${it.sure?'Segur?':'×'}</button></div></div>`}).join(''):'';
