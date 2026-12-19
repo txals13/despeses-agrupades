@@ -839,7 +839,7 @@ const chkIn=d=>{const la=d.linies.reduce((a,l)=>a+num(l.total)*(1+num(l.iva)/100
   return{lin:d.linies.length?d.total!=null&&Math.abs(la-d.total)<=0.05:null,biv:d.base!=null&&d.quota!=null&&d.total!=null?Math.abs(d.base+d.quota-d.total)<=0.05:null}};
 const chkCmp=(o,n)=>CHK.map(([k,lab,eq])=>{const a=o[k],b=n[k],ha=a!=null&&a!=='',hb=b!=null&&b!=='';return{lab,a,b,r:!ha&&!hb?'buit':!ha?'nou':hb&&eq(a,b)?'igual':'diferent'}});
 const chkVal=v=>v==null||v===''?'(buit)':typeof v==='number'?fx(v):String(v);
-function rChk(){const box=$('#chkOut');if(!chkRows.length){box.innerHTML='';return}
+function rCmp(){const box=$('#chkOut');if(!chkRows.length){box.innerHTML='';return}
   const ok=chkRows.filter(r=>r.neu),cmp=ok.map(r=>chkCmp(r.old,r.neu)),io=ok.map(r=>chkIn(r.old)),inw=ok.map(r=>chkIn(r.neu));
   const frac=(l,k)=>{const s=l.map(x=>x[k]).filter(v=>v!==null);return s.length?`${s.filter(Boolean).length} de ${s.length}`:'–'};
   const yn=v=>v===null?'–':v?'<span class="good">sí</span>':'<span class="up">no</span>';
@@ -867,7 +867,7 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
   const list=((Array.isArray(o)?o:o?.docs)||[]).filter(x=>x&&typeof x==='object').map(raw=>({raw,blobs:[...pics(raw.fotos,'data:image/'),...pics(raw.fitxers,'data:application/pdf')]})).filter(x=>x.blobs.length);
   if(!list.length){st('La còpia no porta cap foto ni PDF per tornar a llegir.');return}
   const run=chkRun={stop:false,ac:null},nap=async ms=>{for(let t=0;t<ms&&!run.stop;t+=500)await new Promise(r=>setTimeout(r,500))};
-  chkRows=[];$('#chkStop').hidden=false;$('#chkF').parentNode.classList.add('off');rChk();
+  chkRows=[];$('#chkStop').hidden=false;$('#chkF').parentNode.classList.add('off');rCmp();
   for(const[i,x]of list.entries()){
     const old=norm({...x.raw,imgs:[],pdfs:[]});let neu=null,err='';
     for(let t=0;t<3&&!neu&&!run.stop;t++){
@@ -884,11 +884,11 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
       if(t<2){st(`${err} Es torna a provar d'aquí a ${code==='rate_limited'?'un minut':'uns segons'}…`);await nap(code==='rate_limited'?60000:5000)}
     }
     if(run.user&&!neu)break;
-    chkRows.push({old,neu,err});rChk();
+    chkRows.push({old,neu,err});rCmp();
     if(run.stop)break;
     if(i<list.length-1)await nap(4000);
   }
-  const n=chkRows.filter(r=>r.neu).length;chkRun=null;$('#chkStop').hidden=true;$('#chkF').parentNode.classList.remove('off');rChk();
+  const n=chkRows.filter(r=>r.neu).length;chkRun=null;$('#chkStop').hidden=true;$('#chkF').parentNode.classList.remove('off');rCmp();
   st(run.user?`Aturat: ${n} de ${list.length} documents rellegits.`:run.stop?`S'ha aturat: ${chkRows.at(-1)?.err||''}`:`Fet: ${n} de ${list.length} documents rellegits.`)}
 $('#chkF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)checkFile(f)};
 $('#chkStop').onclick=()=>{if(chkRun){chkRun.stop=chkRun.user=true;chkRun.ac?.abort();$('#chkSt').textContent='Aturant…'}};
