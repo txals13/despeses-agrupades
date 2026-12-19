@@ -937,6 +937,30 @@ $('#v-resum').addEventListener('click',e=>{const b=e.target.closest('[data-srt]'
    dins del període i els filtres que hi ha posats. fit={t:'prod'|'lcat'|'cat'|'est'|'pay',k:clau}. D'un producte o d'una
    categoria de producte surten les línies; de la resta, les despeses. Tocar un moviment obre la despesa. */
 let fit=null,fitY=0;
+/* El producte mes a mes: quantitat, import i preu mitjà (import ÷ quantitat, o sigui amb els descomptes), i un gràfic del
+   preu per veure en quins mesos surt més barat. L'eix no comença a zero perquè les diferències de preu són petites; els
+   mesos sense compra no tenen punt i la línia s'hi talla. La taula de sota dona els mateixos números. */
+function prodMonths(L,c){const mon={};
+  for(const{d,x}of L){const m=(d.data||'').slice(0,7);if(!m||!(x.quantitat>0))continue;const o=mon[m]??={m,q:0,s:0,u:x.unitat};o.q+=x.quantitat;o.s+=num(x.total)}
+  const R=Object.values(mon).sort((a,b)=>a.m.localeCompare(b.m));for(const r of R)r.p=r.s/r.q;
+  if(R.length<2)return'';
+  const lo=R.reduce((a,b)=>b.p<a.p?b:a),hi=R.reduce((a,b)=>b.p>a.p?b:a),flat=hi.p-lo.p<0.005,ix=m=>+m.slice(0,4)*12+ +m.slice(5)-1,i0=ix(R[0].m),n=ix(R.at(-1).m)-i0+1,
+    isLo=r=>!flat&&r.p-lo.p<0.005,isHi=r=>!flat&&hi.p-r.p<0.005,names=f=>R.filter(f).map(r=>mLabel(r.m).replace(/ del? \d{4}$/,'')+(R[0].m.slice(0,4)===R.at(-1).m.slice(0,4)?'':' '+r.m.slice(0,4))).join(', '),
+    W=320,H=164,pl=14,pr=14,pt=26,pb=40,X=m=>pl+(n>1?(ix(m)-i0)*(W-pl-pr)/(n-1):0),Y=p=>flat?(pt+H-pb)/2:pt+(hi.p-p)*(H-pt-pb)/(hi.p-lo.p),
+    sh=m=>new Date(+m.slice(0,4),+m.slice(5)-1,1).toLocaleDateString('ca-ES',{month:'short'}).replace('.','').replace(/^de /,''),
+    anc=x=>x<56?'start':x>W-56?'end':'middle',step=Math.ceil(n/12);
+  let seg='',dots='',ax='';
+  for(let k=1;k<R.length;k++)if(ix(R[k].m)-ix(R[k-1].m)===1)seg+=`<line x1="${X(R[k-1].m)}" y1="${Y(R[k-1].p)}" x2="${X(R[k].m)}" y2="${Y(R[k].p)}" stroke="var(--pool2)" stroke-width="2" stroke-linecap="round"/>`;
+  for(const r of R){const best=isLo(r);dots+=`<g><title>${esc(mLabel(r.m))}: ${esc(money(r.p,c))} · ${esc(fx(r.q))} ${esc(r.u)}</title><circle cx="${X(r.m)}" cy="${Y(r.p)}" r="14" fill="transparent"/>
+    <circle cx="${X(r.m)}" cy="${Y(r.p)}" r="${best?6:4}" fill="var(--pool2)" stroke="var(--card)" stroke-width="2"/>${best?`<circle cx="${X(r.m)}" cy="${Y(r.p)}" r="9" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`:''}</g>`}
+  for(let k=0;k<n;k+=step){const y=Math.floor((i0+k)/12),m=y+'-'+String((i0+k)%12+1).padStart(2,'0');ax+=`<text x="${X(m)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--mute)">${esc(sh(m))}</text>`}
+  const lab=(r,up,t)=>`<text x="${X(r.m)}" y="${up?Y(r.p)-12:H-pb+18}" text-anchor="${anc(X(r.m))}" font-size="11" font-weight="${up?400:700}" fill="var(--${up?'mute':'ink'})">${esc(t)}</text>`;
+  return`<div class="card"><h3>Mes a mes</h3><p class="mute" style="margin:0 0 4px">${flat?'El preu mitjà no ha canviat d\'un mes a l\'altre.':`Més barat, a ${esc(money(lo.p,c))}: <b style="color:var(--ink)">${esc(names(isLo))}</b>. Més car, a ${esc(money(hi.p,c))}: ${esc(names(isHi))}.`}</p>
+   <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Preu mitjà sense IVA de cada mes" style="width:100%;height:auto;max-height:240px;display:block">
+    <line x1="${pl}" y1="${H-pb+4}" x2="${W-pr}" y2="${H-pb+4}" stroke="var(--line)"/>${seg}${dots}${ax}${flat?'':lab(lo,false,money(lo.p,c)+' · més barat')+lab(hi,true,money(hi.p,c))}</svg>
+   <p class="mute" style="margin:0 0 6px;font-size:13px">Preu mitjà sense IVA de cada mes. L'escala va del preu més baix al més alt, no comença a zero.</p>
+   <div class="scroll"><table><thead><tr><th>Mes</th><th class="num">Comprat</th><th class="num">Total s/IVA</th><th class="num">Preu mitjà</th></tr></thead><tbody>
+   ${R.map(r=>`<tr><td>${esc(mLabel(r.m))}${isLo(r)?' <b>· més barat</b>':isHi(r)?' <span class="mute">· més car</span>':''}</td><td class="num">${esc(fx(r.q))} ${esc(r.u)}</td><td class="num">${esc(money(r.s,c))}</td><td class="num">${esc(money(r.p,c))}</td></tr>`).join('')}</tbody></table></div></div>`}
 const pKey=s=>String(s??'').trim().toUpperCase();
 function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));$('#res').innerHTML='';$('#prodBox').hidden=true;
   const top=(kind,tit)=>`<button class="ghost" id="fitBack" style="width:100%;margin-bottom:12px">← Torna al resum</button><p class="mute" style="margin:0">${esc(kind)} · segons el període i els filtres de dalt</p><h2 style="margin:0 0 10px">${esc(tit)}</h2>`;
@@ -951,6 +975,7 @@ function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sor
        <div>Últim preu<b>${one?esc(money(L[0].x.preu,one)):'—'}</b></div><div>Mínim – màxim<b style="font-size:22px">${one&&pr.length?esc(money(Math.min(...pr),one)+' – '+money(Math.max(...pr),one)):'—'}</b></div>`
        :`<div>Productes<b>${new Set(L.map(r=>pKey(r.x.descripcio))).size}</b></div><div>Línies<b>${L.length}</b></div>`)+'</div>'
       +(dates.length?`<p class="mute" style="margin:0 0 12px">Del ${esc(fDate(dates[0]))} al ${esc(fDate(dates.at(-1)))}</p>`:'');
+    if(t==='prod'&&one)h+=prodMonths(L,one);
     if(t==='lcat'){const g={};for(const{d,x}of L){const o=g[pKey(x.descripcio)+'|'+d.moneda]??=({n:x.descripcio.trim(),c:d.moneda,u:x.unitat,q:0,s:0});o.q+=x.quantitat;o.s+=num(x.total)}
       const P=srtBy('fp',Object.values(g).sort((a,b)=>b.s-a.s),(x,c)=>[x.n,x.q,x.s][c]);
       h+=`<div class="card"><h3>Productes</h3><div class="scroll"><table><thead><tr>${hs('fp',0,'Producte')}${hs('fp',1,'Comprat',1)}${hs('fp',2,'Total s/IVA',1)}</tr></thead><tbody>
