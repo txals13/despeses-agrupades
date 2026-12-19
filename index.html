@@ -919,7 +919,27 @@ function rCmp(){const box=$('#chkOut');if(!chkRows.length){box.innerHTML='';retu
      return`<div style="border-top:1px solid var(--line);padding:8px 0">${head}<br><span class="mute">Línies quadren: ${yn(a.lin)} → ${yn(b.lin)} (${o.linies.length} → ${r.neu.linies.length} línies) · Base + IVA: ${yn(a.biv)} → ${yn(b.biv)}</span>
       ${c.length?c.map(x=>`<br>${x.lab}: ${esc(chkVal(x.a))} → ${esc(chkVal(x.b))}${x.r==='nou'?' <span class="mute">(nou)</span>':''}`).join(''):'<br><span class="good">Tots els camps coincideixen</span>'}
       ${r.neu.notes?`<br><span class="mute">Nota de la lectura: ${esc(r.neu.notes)}</span>`:''}</div>`}).join('')}
-   ${chkRun?'':'<button class="ghost" id="chkCsv" style="width:100%;margin-top:10px">Exporta la comparació (CSV)</button>'}`}
+   ${chkRun?'':`${(n=>n?`<p class="mute" style="margin:10px 0 0">Si la lectura nova és la bona, la pots desar: substitueix les dades de cada despesa per les d'ara (on la lectura nova no diu res, es queda el que hi havia) i conserva el grup, les fotos i els PDF. Les despeses de la còpia que encara no siguin a l'app s'hi afegeixen.</p><button class="pri" id="chkSave" style="width:100%;margin-top:8px">Desa la lectura nova (${n} ${n===1?'despesa':'despeses'})</button>`:'')(chkRows.filter(r=>r.neu&&!r.done).length)}
+    <button class="ghost" id="chkCsv" style="width:100%;margin-top:10px">Exporta la comparació (CSV)</button>`}`}
+/* Desa el que ha sortit de la comprovació. La despesa que ja és a l'app (pel mateix id, o pel mateix número i
+   establiment) conserva l'id, el grup, les fotos i els PDF, i rep les dades noves; un camp que la lectura nova deixa
+   buit conserva el valor que tenia. La que no hi és s'hi afegeix amb les fotos de la còpia. */
+async function chkApply(btn){const rows=chkRows.filter(r=>r.neu&&!r.done),empty=v=>v==null||v===''||(Array.isArray(v)&&!v.length);let ok=0,bad=0,g=null;
+  if(!db){toast('Sense connexió a la base de dades');return}
+  btn.disabled=true;
+  for(const r of rows){btn.textContent=`Desant ${ok+bad+1} de ${rows.length}…`;
+    try{const n=fromAI(r.ai);delete n._auto;
+      const ex=docs.find(x=>x.id===r.old.id)||dupOf(r.old)||dupOf(n),was=ex||r.old;
+      for(const k of Object.keys(n))if(empty(n[k]))n[k]=was[k];
+      n.id=was.id;n.creat=was.creat;
+      if(ex){n.grup=ex.grup;n.imgs=ex.imgs;n.pdfs=ex.pdfs}
+      else{let gid=grups.find(y=>y.id===r.old.grup)?.id||(r.gnom&&grups.find(y=>gKey(y.nom)===gKey(r.gnom))?.id)||(grups.some(y=>y.id===cur)?cur:'');
+        if(!gid){g=g||await newGroup(r.gnom||'Importades');if(!g)throw 0;gid=g.id}
+        n.grup=gid;n.imgs=[];n.pdfs=[];for(const b of r.blobs)(isPdf(b)?n.pdfs:n.imgs).push((await assets.upload(b)).id)}
+      n.actualitzat=new Date().toISOString();
+      await db.doc('docs/'+n.id).set(n);r.done=true;ok++}
+    catch(e){bad++}}
+  rCmp();$('#chkSt').textContent=`${ok} ${ok===1?'despesa desada':'despeses desades'} amb la lectura nova.${bad?` ${bad} no s'han pogut desar: torna-hi.`:''}`}
 async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
   if(chkRun)return;
   if(!gemKey()){st('Falta la clau de Gemini: posa-la més amunt.');return}
@@ -928,17 +948,18 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
   const pics=(a,p)=>(Array.isArray(a)?a:[]).filter(s=>typeof s==='string'&&s.startsWith(p)).map(dataBlob).filter(Boolean);
   const list=((Array.isArray(o)?o:o?.docs)||[]).filter(x=>x&&typeof x==='object').map(raw=>({raw,blobs:[...pics(raw.fotos,'data:image/'),...pics(raw.fitxers,'data:application/pdf')]})).filter(x=>x.blobs.length);
   if(!list.length){st('La còpia no porta cap foto ni PDF per tornar a llegir.');return}
+  const gnoms=Object.fromEntries((Array.isArray(o?.grups)?o.grups:[]).filter(y=>y&&y.id&&y.nom).map(y=>[y.id,String(y.nom)]));
   const run=chkRun={stop:false,ac:null},nap=async ms=>{for(let t=0;t<ms&&!run.stop;t+=500)await new Promise(r=>setTimeout(r,500))};
   chkRows=[];$('#chkStop').hidden=false;$('#chkF').parentNode.classList.add('off');rCmp();
   for(const[i,x]of list.entries()){
-    const old=norm({...x.raw,imgs:[],pdfs:[]});let neu=null,err='';
+    const old=norm({...x.raw,imgs:[],pdfs:[]});let neu=null,ai=null,err='';
     for(let t=0;t<3&&!neu&&!run.stop;t++){
       st(`Llegint ${i+1} de ${list.length}: ${old.proveidor||'sense nom'}…`);let code='';
       try{const imgs=[];for(const b of x.blobs){if(isPdf(b))imgs.push(...await pdfPages(b));else imgs.push(b)}
         run.ac=new AbortController();const tm=setTimeout(()=>run.ac.abort(),180000);let out;
         try{out=await sample.json(PROMPT,{images:imgs,one:true,signal:run.ac.signal})}finally{clearTimeout(tm)}
         const d=(Array.isArray(out?.documents)?out.documents:[out]).find(y=>y&&typeof y==='object');if(!d)throw{code:'api'};
-        neu=norm(d)}
+        neu=norm(d);ai=d}
       catch(e){code=e?.code||'';err=code==='key'?'Gemini ha rebutjat la petició: '+(e.message||'clau no vàlida'):code==='pdf'?'No s\'ha pogut obrir el PDF.':code==='pdflib'?'No s\'ha pogut carregar el lector de PDF.':code==='rate_limited'?'Gemini diu que hi ha massa lectures seguides.':'No s\'ha pogut llegir'+(e?.message?': '+e.message:'.')}
       if(neu||run.stop||code==='pdf')break;
       /* una petició rebutjada abans d'haver-ne llegit cap és cosa de la clau: no cal provar la resta */
@@ -946,7 +967,7 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
       if(t<2){st(`${err} Es torna a provar d'aquí a ${code==='rate_limited'?'un minut':'uns segons'}…`);await nap(code==='rate_limited'?60000:5000)}
     }
     if(run.user&&!neu)break;
-    chkRows.push({old,neu,err});rCmp();
+    chkRows.push({old,neu,ai,err,blobs:x.blobs,gnom:gnoms[x.raw.grup]||''});rCmp();
     if(run.stop)break;
     if(i<list.length-1)await nap(4000);
   }
@@ -954,7 +975,9 @@ async function checkFile(file){const st=t=>$('#chkSt').textContent=t;
   st(run.user?`Aturat: ${n} de ${list.length} documents rellegits.`:run.stop?`S'ha aturat: ${chkRows.at(-1)?.err||''}`:`Fet: ${n} de ${list.length} documents rellegits.`)}
 $('#chkF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)checkFile(f)};
 $('#chkStop').onclick=()=>{if(chkRun){chkRun.stop=chkRun.user=true;chkRun.ac?.abort();$('#chkSt').textContent='Aturant…'}};
-$('#chkOut').onclick=e=>{if(e.target.id!=='chkCsv')return;
+$('#chkOut').onclick=e=>{const t=e.target;
+  if(t.id==='chkSave'){if(t.dataset.sure)chkApply(t);else{t.dataset.sure=1;t.textContent='Segur? Les dades d\'abans se substitueixen. Toca de nou'}return}
+  if(t.id!=='chkCsv')return;
   const rows=[['Establiment','Número','Data','Camp','A la còpia','Ara','Resultat']],sn=v=>v===null?'':v?'sí':'no';
   for(const r of chkRows){const o=r.old,h=[o.proveidor,o.numero,o.data];
     if(!r.neu){rows.push([...h,'Lectura','','',r.err]);continue}
