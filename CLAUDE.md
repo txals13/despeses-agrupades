@@ -30,8 +30,9 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   `grups/<id>`) i `blobs` (fotos i PDF). L'objecte `local` hi dona la forma
   `db.doc(camí).set/update/delete` i `db.collection(nom).onSnapshot`.
 - IndexedDB `despeses-cua`: documents que esperen lectura o revisió.
-- `localStorage`: `dg_cur` (grup triat), `dg_gem` (clau de Gemini), `dg_card`
-  (4 xifres de la targeta d'empresa).
+- `localStorage`: `dg_cur` (grup triat), `dg_gem` (clau de Gemini), `dg_cards`
+  (targetes conegudes, `[{n:'1234',t:'empresa'|'personal'}]`; `dg_card` és
+  l'antiga targeta única d'empresa i encara es llegeix si no hi ha llista).
 - Una despesa: `id, grup, proveidor, nif_proveidor, tipus, numero, albara,
   data, hora, categoria, concepte, moneda, pagat, targeta, linies[], iva[],
   base, quota, total, notes, imgs[], pdfs[], creat, actualitzat`. `norm()` és
