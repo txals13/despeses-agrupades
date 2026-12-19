@@ -674,6 +674,7 @@ function calc(d){
   else{if(both&&Math.abs(d.base+d.quota-d.total)>0.05)m.push(`Base + IVA = ${e(d.base+d.quota)}, però el total diu ${e(d.total)}.`);
     if(hasL&&Math.abs(la-d.total)>0.05)m.push(`Les línies sumen ${e(la)} amb IVA, però el total diu ${e(d.total)} (diferència ${e(d.total-la)}). Revisa les línies.`)}
   if(!d.data)m.push('Falta la data.');
+  if(nifOk(d.nif_proveidor)===false)m.push(`El NIF ${d.nif_proveidor} no és vàlid: potser s'ha llegit malament. Mira'l al document.`);
   const dup=dupOf(d,d.id);
   if(dup)m.push(`Sembla repetit. Ja hi ha guardat: ${dupTxt(dup)}. Si és el mateix document, descarta aquest.`);
   return{base,amb,lb,la,m,dup,ok:d.total!=null&&(both||hasL)};
@@ -890,13 +891,24 @@ const rGem=()=>{$('#gemSt').textContent=gemKey()?'Desada':'Sense clau'};
 $('#gemK').value=gemKey();rGem();
 $('#gemK').oninput=e=>{LS.set('dg_gem',e.target.value.trim());rGem();rQueue();if(gemKey()){if(stOff===false&&!openId&&/clau de Gemini/.test($('#status').textContent))setSt('');pump()}};
 
+/* NIF espanyol: DNI (8 xifres i lletra), NIE (X, Y o Z, 7 xifres i lletra) o NIF d'entitat (lletra, 7 xifres i
+   control). true o false segons el caràcter de control; null si no té forma de NIF espanyol (pot ser d'un altre país).
+   Serveix per avisar d'un NIF mal llegit: una xifra canviada gairebé sempre fa fallar el control. */
+const nifN=v=>{const s=String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');return/^ES[A-Z0-9]{9}$/.test(s)?s.slice(2):s};
+function nifOk(v){const s=nifN(v),L='TRWAGMYFPDXBNJZSQVHLCKE';let m;
+  if(m=/^(\d{8})([A-Z])$/.exec(s))return L[+m[1]%23]===m[2];
+  if(m=/^([XYZ])(\d{7})([A-Z])$/.exec(s))return L[+('XYZ'.indexOf(m[1])+m[2])%23]===m[3];
+  if(m=/^[ABCDEFGHJNPQRSUVW](\d{7})([0-9A-J])$/.exec(s)){let a=0;for(let i=0;i<7;i++){let d=+m[1][i];if(i%2===0){d*=2;if(d>9)d-=9}a+=d}
+    const c=(10-a%10)%10;return m[2]===String(c)||m[2]==='JABCDEFGHI'[c]}
+  return null}
+
 /* ---------- comprovació de la lectura ---------- */
 /* Torna a llegir els documents d'una còpia, un per un, i compara el resultat amb el que la còpia deia.
    No desa res: és per veure si la lectura d'ara és més fiable que la que va fer aquelles dades.
    Es mira què quadra dins de cada document (línies i base + IVA amb el total) i quins camps coincideixen. */
 let chkRun=null,chkRows=[];
 const chkNum=(a,b)=>Math.abs(a-b)<0.011,chkTxt=(a,b)=>sq(a)===sq(b);
-const CHK=[['proveidor','Establiment',(a,b)=>{a=sq(a);b=sq(b);return a.includes(b)||b.includes(a)}],['nif_proveidor','NIF',chkTxt],['numero','Número',chkTxt],['data','Data',(a,b)=>a===b],['total','Total',chkNum],['base','Base',chkNum],['quota','IVA',chkNum]];
+const CHK=[['proveidor','Establiment',(a,b)=>{a=sq(a);b=sq(b);return a.includes(b)||b.includes(a)}],['nif_proveidor','NIF',(a,b)=>nifN(a)===nifN(b)],['numero','Número',chkTxt],['data','Data',(a,b)=>a===b],['total','Total',chkNum],['base','Base',chkNum],['quota','IVA',chkNum]];
 const chkIn=d=>{const la=d.linies.reduce((a,l)=>a+num(l.total)*(1+num(l.iva)/100),0);
   return{lin:d.linies.length?d.total!=null&&Math.abs(la-d.total)<=0.05:null,biv:d.base!=null&&d.quota!=null&&d.total!=null?Math.abs(d.base+d.quota-d.total)<=0.05:null}};
 const chkCmp=(o,n)=>CHK.map(([k,lab,eq])=>{const a=o[k],b=n[k],ha=a!=null&&a!=='',hb=b!=null&&b!=='';return{lab,a,b,r:!ha&&!hb?'buit':!ha?'nou':hb&&eq(a,b)?'igual':'diferent'}});
@@ -917,7 +929,7 @@ function rCmp(){const box=$('#chkOut');if(!chkRows.length){box.innerHTML='';retu
      if(!r.neu)return`<div style="border-top:1px solid var(--line);padding:8px 0">${head}<br><span class="up">${esc(r.err)}</span></div>`;
      const c=chkCmp(o,r.neu).filter(x=>x.r==='diferent'||x.r==='nou'),a=chkIn(o),b=chkIn(r.neu);
      return`<div style="border-top:1px solid var(--line);padding:8px 0">${head}<br><span class="mute">Línies quadren: ${yn(a.lin)} → ${yn(b.lin)} (${o.linies.length} → ${r.neu.linies.length} línies) · Base + IVA: ${yn(a.biv)} → ${yn(b.biv)}</span>
-      ${c.length?c.map(x=>`<br>${x.lab}: ${esc(chkVal(x.a))} → ${esc(chkVal(x.b))}${x.r==='nou'?' <span class="mute">(nou)</span>':''}`).join(''):'<br><span class="good">Tots els camps coincideixen</span>'}
+      ${c.length?c.map(x=>`<br>${x.lab}: ${esc(chkVal(x.a))} → ${esc(chkVal(x.b))}${x.r==='nou'?' <span class="mute">(nou)</span>':''}${x.lab==='NIF'&&nifOk(x.b)===false?' <span class="up">(el nou no és un NIF vàlid)</span>':''}`).join(''):'<br><span class="good">Tots els camps coincideixen</span>'}
       ${r.neu.notes?`<br><span class="mute">Nota de la lectura: ${esc(r.neu.notes)}</span>`:''}</div>`}).join('')}
    ${chkRun?'':`${(n=>n?`<p class="mute" style="margin:10px 0 0">Si la lectura nova és la bona, la pots desar: substitueix les dades de cada despesa per les d'ara (on la lectura nova no diu res, es queda el que hi havia) i conserva el grup, les fotos i els PDF. Les despeses de la còpia que encara no siguin a l'app s'hi afegeixen.</p><button class="pri" id="chkSave" style="width:100%;margin-top:8px">Desa la lectura nova (${n} ${n===1?'despesa':'despeses'})</button>`:'')(chkRows.filter(r=>r.neu&&!r.done).length)}
     <button class="ghost" id="chkCsv" style="width:100%;margin-top:10px">Exporta la comparació (CSV)</button>`}`}
