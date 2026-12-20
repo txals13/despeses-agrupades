@@ -394,7 +394,7 @@ function rStart(){$('#scan').hidden=!cur;
   $('#manual').hidden=!cur}
 $('#start').addEventListener('click',e=>{if(e.target.id==='g1go')newGroup($('#g1').value)});
 $('#gAdd').onclick=async()=>{if(await newGroup($('#gNom').value))$('#gNom').value=''};
-function totals(l){const t={};for(const d of l)t[d.moneda]=(t[d.moneda]||0)+docTotal(d);return t}
+function totals(l){const t={};for(const d of l)if(counts(d))t[d.moneda]=(t[d.moneda]||0)+docTotal(d);return t}
 const totTxt=t=>Object.keys(t).sort().map(c=>money(t[c],c)).join(' + ')||money(0,'EUR');
 function rGrups(){$('#legacyG').innerHTML=legacyCard();
   $('#cardL').innerHTML=cards().map(c=>`<div class="inl"><span class="num" style="align-self:center">···· ${c.n} · ${c.t==='personal'?'Personal':'D\'empresa'}</span><button class="ghost" data-cdel="${c.n}">Treu</button></div>`).join('');
@@ -529,13 +529,14 @@ Primer AGRUPA-LES per document:
 - Documents amb número, establiment o data diferents van separats. En cas de dubte, separa'ls.
 - Cada imatge ha de sortir en exactament un document.
 Retorna NOMÉS un objecte JSON, sense text abans ni després: {"documents":[DOCUMENT,…]}, on cada DOCUMENT té aquest esquema:
-{"pagines":[number] (els números de les imatges d'aquest document, en ordre de lectura),"girs":[number] (un per cada imatge de "pagines", en el mateix ordre: els graus que cal girar aquella imatge en sentit horari perquè el text es llegeixi dret: 0 si ja està dreta, 90, 180 o 270),"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
+{"pagines":[number] (els números de les imatges d'aquest document, en ordre de lectura),"girs":[number] (un per cada imatge de "pagines", en el mateix ordre: els graus que cal girar aquella imatge en sentit horari perquè el text es llegeixi dret: 0 si ja està dreta, 90, 180 o 270),"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"albara":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
 "categoria":${cats.map(t=>JSON.stringify(t)).join('|')},"concepte":string,"moneda":string,"pagat":"targeta"|"efectiu"|"banc"|null,"targeta":string|null,"en_efectiu":number|null,
 "linies":[{"codi":string|null,"descripcio":string,"categoria":string,"quantitat":number,"unitat":"u"|"kg"|"l"|"m3","preu":number,"iva":number,"total":number}],"linies_amb_iva":boolean,
 "iva":[{"tipus":number,"base":number,"quota":number}],"base":number|null,"quota":number|null,"total":number|null,"notes":string}
 Regles:
 - proveidor = nom comercial de l'establiment o empresa que EMET el document, no el client.
 - data i hora = les impreses al document, no les d'avui.
+- albara = en una factura, els números dels albarans que diu que inclou, separats per comes; en un albarà o si no en diu cap, null (el número d'un albarà va a "numero").
 - categoria = la que millor descriu la despesa. concepte = què s'ha comprat o contractat, en poques paraules (p.ex. "Dinar 2 persones", "2 nits", "Gasoil 45 l").
 - moneda = codi ISO de 3 lletres segons el país del document. Un símbol "$" no vol dir per força dòlars (a Mèxic són MXN).
 - pagat = "targeta" si hi ha comprovant o menció de targeta, "efectiu" si diu efectiu, "banc" si és transferència o rebut domiciliat, null si no se sap. targeta = les 4 últimes xifres si hi surten.
@@ -743,7 +744,7 @@ function norm(o){
   let cat=String(o.categoria||'').trim();
   if(!cat&&linies.length){const c={};for(const l of linies)c[l.categoria]=(c[l.categoria]||0)+Math.abs(l.total);cat=Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0]}
   return{id:o.id||rid('d'),grup:o.grup||'',
-    proveidor:o.proveidor||'',nif_proveidor:o.nif_proveidor||'',tipus:TIPUS.includes(o.tipus)?o.tipus:'altre',numero:o.numero||'',albara:o.albara||'',
+    proveidor:o.proveidor||'',nif_proveidor:o.nif_proveidor||'',tipus:TIPUS.includes(o.tipus)?o.tipus:'altre',numero:o.numero||'',albara:o.albara||'',factura:String(o.factura||''),
     data:/^\d{4}-\d\d-\d\d$/.test(o.data||'')?o.data:'',hora:/^\d\d:\d\d/.test(o.hora||'')?o.hora.slice(0,5):'',
     categoria:cat,concepte:o.concepte||'',moneda:/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR',
     pagat:Object.hasOwn(PAY,o.pagat||'')?o.pagat:'',targeta:String(o.targeta||'').replace(/\D/g,'').slice(-4),en_efectiu:nn(o.en_efectiu),retornar:o.retornar===true||o.retornar===false?o.retornar:null,
@@ -758,6 +759,24 @@ const payFor=t=>{const l=cards();return l.length&&t.length===4?(l.find(c=>c.n===
 const noTax=o=>o?.linies_amb_iva&&Array.isArray(o.linies)?{...o,linies:o.linies.map(l=>{const f=1+num(l?.iva)/100,r=v=>v==null||f===1?v:Math.round(num(v)/f*1e4)/1e4;return{...l,preu:r(l?.preu),total:r(l?.total)}})}:o;
 function fromAI(o){o=noTax(o);const d=norm(o),p=String(o?.pagat||'').toLowerCase();
   d.pagat=p==='efectiu'?'efectiu':p==='banc'?'banc':p==='targeta'||d.targeta?payFor(d.targeta):'';d._auto=p!=='efectiu'&&p!=='banc';return d}
+
+/* ---------- albarans i factures ----------
+   Molts proveïdors porten el gènere amb albarà i facturen a final de mes. Un albarà que ja és dins d'una factura no es
+   compta, perquè la mateixa compra no sumi dos cops; mentre la factura no arriba, compta com a despesa. Un albarà és
+   d'una factura quan s'hi ha lligat a mà (albarà.factura = id de la factura; '-' vol dir «de cap») o, si no s'ha tocat,
+   quan una factura del mateix establiment i grup porta el seu número a la casella «Albarà». Si la factura lligada ja no
+   hi és, es torna a mirar pel número. */
+const albMatch=(a,f)=>{const n=[a.numero,a.albara].map(sq).filter(x=>x.length>=2);return!!f.albara&&n.length>0&&provEq(a,f)&&String(f.albara).split(/[\s,;]+/).map(sq).some(t=>n.includes(t))};
+const isOf=(a,f)=>a.tipus==='albarà'&&f.tipus!=='albarà'&&a.id!==f.id&&a.grup===f.grup&&(a.factura?a.factura===f.id:albMatch(a,f));
+const factOf=a=>{if(a.tipus!=='albarà'||a.factura==='-')return null;
+  return(a.factura&&docs.find(f=>f.id===a.factura&&f.tipus!=='albarà'))||docs.find(f=>isOf({...a,factura:''},f))||null};
+/* albarans ja facturats: id de l'albarà → la seva factura. Es calcula un cop per cada canvi de les despeses */
+let covC=new Map(),covD=null;
+const cov=()=>{if(covD!==docs){covD=docs;covC=new Map();for(const a of docs)if(a.tipus==='albarà'){const f=factOf(a);if(f)covC.set(a.id,f)}}return covC};
+const counts=d=>!cov().has(d.id);
+/* el detall de productes d'una factura sense línies és el dels seus albarans */
+const linesOf=d=>d.linies.length||d.tipus==='albarà'?d.linies:[...cov()].filter(([,f])=>f===d).flatMap(([id])=>docs.find(x=>x.id===id)?.linies||[]);
+const fLab=f=>`${f.tipus} ${f.numero||'sense número'} · ${fDate(f.data)} · ${money(docTotal(f),f.moneda)}`;
 
 /* ---------- revisió ---------- */
 /* si es publica una versió nova mentre es revisa, la despesa en curs no es perd */
@@ -815,20 +834,31 @@ function rEdit(){
    <div><label>Tipus de document</label><select data-h="tipus">${opt(TIPUS,d.tipus)}</select></div>
    <div><label>Número</label><input data-h="numero" value="${esc(d.numero)}"></div>
    <div><label>NIF de l'establiment</label><input data-h="nif_proveidor" value="${esc(d.nif_proveidor)}"></div>
-   <div><label>Albarà</label><input data-h="albara" value="${esc(d.albara)}"></div>
+   <div><label>${d.tipus==='albarà'?'Albarà':'Albarans que inclou'}</label><input data-h="albara" value="${esc(d.albara)}"${d.tipus==='albarà'?'':' placeholder="Números, amb comes"'}></div>
+   ${d.tipus==='albarà'?(()=>{const au=factOf({...d,factura:''}),fs=d.proveidor.trim()?docs.filter(f=>f.grup===d.grup&&f.tipus!=='albarà'&&f.id!==d.id&&provEq(d,f)).sort((a,b)=>(b.data||'').localeCompare(a.data||'')).slice(0,40):[];
+    return`<div class="full"><label>Factura que inclou aquest albarà</label><select data-h="factura"><option value="">${au?'La troba sola: '+esc(fLab(au)):'Cap encara: compta com a despesa'}</option>${fs.map(f=>`<option value="${esc(f.id)}"${f.id===d.factura?' selected':''}>${esc(fLab(f))}</option>`).join('')}<option value="-"${d.factura==='-'?' selected':''}>De cap: compta sempre com a despesa</option></select>
+     <p class="mute" style="margin:4px 0 0;font-size:13px">Un albarà que ja és dins d'una factura no suma, perquè la compra no es compti dos cops.</p></div>`})():''}
   </div>
   <datalist id="provs">${[...new Set(docs.map(x=>x.proveidor))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
   <datalist id="cats">${allCats(d.grup).map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
   <datalist id="mons">${[...new Set(['EUR','USD','GBP','MXN','CHF',...docs.map(x=>x.moneda)])].map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>
-  <div id="chk"></div>
+  <div id="chk"></div><div id="albBox"></div>
   <details class="card"${d.linies.length?' open':''}><summary>Detall de línies <span class="mute" id="nl"></span></summary>
    <p class="mute" style="margin:4px 0 0">Només cal per a factures amb productes. El total que compta és el de dalt.</p>
    <div id="lines">${d.linies.map(lineHTML).join('')}</div>
    <button class="ghost" id="addL" style="width:100%;margin-top:8px">+ Afegeix línia</button></details>
   <div class="card"><label class="mute">Notes</label><input data-h="notes" value="${esc(d.notes)}"></div>
   <div class="bar">${saved?'<button class="ghost" id="delD" style="color:var(--bad)">Esborra</button>':'<button class="ghost" id="cancel">Descarta</button>'}<button class="pri" id="save">${saved?'Desa canvis':'Desa'}</button></div>`;
-  rRet();rChk();snap();hydrate($('#edit'));
+  rRet();rChk();rAlb();snap();hydrate($('#edit'));
 }
+/* a l'editor d'una factura: els albarans del mateix establiment que encara no són de cap altra factura, per marcar els seus */
+function rAlb(){const d=draft,box=$('#albBox');if(!box)return;
+  const l=d.tipus==='albarà'||!d.proveidor.trim()?[]:docs.filter(a=>a.tipus==='albarà'&&a.grup===d.grup&&a.id!==d.id&&provEq(a,d)&&(isOf(a,d)||!factOf(a))).sort((a,b)=>(b.data||'').localeCompare(a.data||'')).slice(0,40);
+  if(!l.length){box.innerHTML='';return}
+  const on=l.filter(a=>isOf(a,d)),s=on.reduce((x,a)=>x+docTotal(a),0),t=docTotal(d),eq=Math.abs(s-t)<=0.05;
+  box.innerHTML=`<div class="card"><h3>Albarans d'aquesta factura</h3><p class="mute" style="margin:0 0 6px">Marca els albarans que aquesta factura inclou: deixen de sumar, perquè la compra no es compti dos cops. Els que tenen el número escrit a «Albarans que inclou» es marquen sols.</p>
+   ${l.map(a=>`<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--ink)"><input type="checkbox" data-alb="${esc(a.id)}" style="width:22px;height:22px;flex:none"${isOf(a,d)?' checked':''}><span>${esc(a.numero||'sense número')} · ${esc(fDate(a.data))} · <span class="num">${esc(money(docTotal(a),a.moneda))}</span></span></label>`).join('')}
+   ${on.length?`<p class="${eq?'good':'mute'}" style="margin:6px 0 0">${eq?'✓ ':''}${on.length===1?'L\'albarà marcat suma':`Els ${on.length} albarans marcats sumen`} ${esc(money(s,d.moneda))}${eq?', com la factura':`; la factura, ${esc(money(t,d.moneda))}`}.</p>`:''}</div>`}
 /* la casella «A retornar»: mentre no es toca segueix la forma de pagament; un cop tocada, mana el que s'hi ha marcat */
 function rRet(){const b=$('#edit [data-h=retornar]');if(!b)return;const r=retOf(draft);if(draft.retornar==null)b.checked=!!r;
   $('#retAmt').textContent=r?'· '+money(r,draft.moneda)+(draft.retornar==null?' (pagat amb targeta personal o en efectiu)':''):draft.retornar===false?'· marcada com a no retornable':''}
@@ -840,14 +870,17 @@ function rChk(){const d=draft,hasL=d.linies.length>0,c=calc(d);
    +(dd&&!dd.ok?`<p class="mute" id="dedN" style="margin:6px 0">Amb aquestes dades, l'IVA (${esc(money(dd.iva,d.moneda))}) no es podria deduir: ${esc(dd.why.join(', '))}.</p>`:'')}
 $('#edit').addEventListener('input',e=>{
   const t=e.target,h=t.dataset.h;
+  if(t.dataset.alb){const a=docs.find(x=>x.id===t.dataset.alb);
+    /* desmarcar un albarà que es marca sol pel número el deixa com a «de cap factura» */
+    if(a){const v=t.checked?draft.id:albMatch(a,draft)?'-':'';a.factura=v;covD=null;db.doc('docs/'+a.id).update({factura:v}).catch(()=>toast('No s\'ha pogut desar'));rAlb()}return}
   if(h){
     if(['total','base','quota','en_efectiu'].includes(h))draft[h]=nn(t.value);
     else if(h==='moneda'){const m=t.value.trim().toUpperCase();if(/^[A-Z]{3}$/.test(m))draft.moneda=m}
     else if(h==='targeta'){draft.targeta=t.value=t.value.replace(/\D/g,'').slice(0,4);
       if(draft._auto||!draft.pagat){const p=payFor(draft.targeta);if(p){draft.pagat=p;draft._auto=true;$('#edit [data-h=pagat]').value=p}}}
     else if(h==='retornar')draft.retornar=t.checked;
-    else{draft[h]=t.value;if(h==='pagat')draft._auto=false}
-    rRet();rChk();snap();return}
+    else{draft[h]=t.value;if(h==='pagat')draft._auto=false;if(h==='tipus'){rEdit();$('#edit [data-h=tipus]')?.focus();return}}
+    rRet();rChk();rAlb();snap();return}
   const ln=t.closest('.ln');if(ln&&t.dataset.k){const l=draft.linies[ln.dataset.i],k=t.dataset.k;
     l[k]=['quantitat','preu','iva','total'].includes(k)?num(t.value):t.value;
     if(k==='quantitat'||k==='preu'){const tot=ln.querySelector('[data-k=total]');l.total=r2(l.quantitat*l.preu);tot.value=l.total}
@@ -911,7 +944,7 @@ function dedu(d){const t=docTotal(d),iva=t-docBase(d);if(Math.abs(iva)<0.005)ret
   if(!d.numero.trim())why.push('falta el número');if(!d.data)why.push('falta la data');
   return{ok:!why.length,iva,why}}
 const docCard=(d,extra)=>`<div class="card doc" data-open="${esc(d.id)}"><h3>${esc(d.proveidor)}</h3><span class="t num">${esc(money(docTotal(d),d.moneda))}</span>${typeof extra==='string'&&extra?`<span class="mute" style="grid-column:1/-1;order:9">${esc(extra)}</span>`:''}
- <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc((payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':'')+(retOf(d)?' · a retornar':''))}${calc(d).m.length?' ⚠':''}</span></div>`;
+ <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc((payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':'')+(retOf(d)?' · a retornar':'')+(counts(d)?'':' · ja facturat, no suma'))}${calc(d).m.length?' ⚠':''}</span></div>`;
 document.body.addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)open(c.dataset.open)});
 const months=()=>[...new Set(gdocs().map(d=>(d.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
 function fillM(sel,allLabel){const v=sel.value,ms=months();sel.innerHTML=`<option value="">${allLabel}</option>`+ms.map(m=>`<option value="${m}">${esc(mLabel(m))}</option>`).join('');sel.value=ms.includes(v)?v:''}
@@ -923,7 +956,8 @@ function rDocs(){fillM($('#mDoc'),'Tots els mesos');const en=estNames(docs),q=$(
   const o=$('#oDoc').value,sg=o.endsWith('-')?-1:1,tx=(x,y)=>String(x||'').localeCompare(String(y||''),'ca',{sensitivity:'base',numeric:true}),
     cmp={data:(a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora),total:(a,b)=>docTotal(a)-docTotal(b),prov:(a,b)=>tx(en(a),en(b)),cat:(a,b)=>tx(a.categoria,b.categoria),num:(a,b)=>tx(a.numero,b.numero),creat:(a,b)=>tx(a.creat,b.creat)}[o.slice(0,-1)];
   if(cmp&&o!=='data-')l.sort((a,b)=>sg*cmp(a,b));
-  $('#docs').innerHTML=l.length?`<p class="mute">${l.length} ${l.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(l)))}</p>`+l.map(docCard).join(''):`<div class="empty">${cur?(gdocs().length?'Cap despesa coincideix.':'Aquest grup encara no té cap despesa.'):'Crea un grup per començar.'}</div>`}
+  const nf=l.filter(d=>!counts(d)).length;
+  $('#docs').innerHTML=l.length?`<p class="mute">${l.length} ${l.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(l)))}${nf?` · ${nf===1?'1 albarà ja facturat no suma':nf+' albarans ja facturats no sumen'}`:''}</p>`+l.map(docCard).join(''):`<div class="empty">${cur?(gdocs().length?'Cap despesa coincideix.':'Aquest grup encara no té cap despesa.'):'Crea un grup per començar.'}</div>`}
 $('#q').oninput=rDocs;$('#mDoc').onchange=rDocs;
 {const s=$('#oDoc'),v=LS.get('dg_ord');if(v&&[...s.options].some(o=>o.value===v))s.value=v;s.onchange=()=>{LS.set('dg_ord',s.value);rDocs()}}
 
@@ -954,7 +988,8 @@ function fillPer(){const sel=$('#mRes'),v=sel.value,ms=months(),ys=[...new Set(m
     og=(t,l)=>l.length?`<optgroup label="${t}">${l.map(([k,x])=>`<option value="${k}">${esc(x)}</option>`).join('')}</optgroup>`:'';
   sel.innerHTML='<option value="">Tot el grup</option><option value="R">Entre dues dates…</option>'+og('Anys',ys.map(y=>[y,'Any '+y]))+og('Trimestres',qs.map(q=>[q,q.slice(5)+' de '+q.slice(0,4)+' ('+['gen–març','abr–juny','jul–set','oct–des'][q.slice(-1)-1]+')']))+og('Mesos',ms.map(m=>[m,mLabel(m)]));
   sel.value=v==='R'||ys.includes(v)||qs.includes(v)||ms.includes(v)?v:'';$('#rng').hidden=sel.value!=='R'}
-const monthDocs=()=>{const v=$('#mRes').value;return gdocs().filter(d=>perIn(v,d.data||''))};
+/* el resum, les fitxes i les exportacions no compten els albarans que ja són dins d'una factura */
+const monthDocs=()=>{const v=$('#mRes').value;return gdocs().filter(d=>counts(d)&&perIn(v,d.data||''))};
 const catOf=d=>d.categoria||'Sense categoria',payKeys=d=>paySplit(d,docTotal(d)).map(x=>x[0]||'-');
 const payLab=k=>{const[p,n]=k.split('|');return PAY[p]?PAY[p]+(n?' ···· '+n:''):'Sense indicar'};
 function period(){const e=$('#fEst').value,c=$('#fCat').value,p=$('#fPay').value,r=$('#fRet').value,en=estNames(docs);
@@ -988,8 +1023,8 @@ function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}
   const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={},en=estNames(docs);
   for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
     add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;for(const[p,x]of paySplit(d,t))add(pay,p,c,x);add(est,en(d),c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
-    for(const x of d.linies)add(lcat,x.categoria||'Altres',c,x.total)}
-  const yrs=new Set(l.map(d=>(d.data||'').slice(0,4))),ests=new Set(l.map(en)),big=byYear(gdocs(),en).filter(x=>is347(x)&&yrs.has(x.y)&&ests.has(x.e));
+    for(const x of linesOf(d))add(lcat,x.categoria||'Altres',c,x.total)}
+  const yrs=new Set(l.map(d=>(d.data||'').slice(0,4))),ests=new Set(l.map(en)),big=byYear(gdocs().filter(counts),en).filter(x=>is347(x)&&yrs.has(x.y)&&ests.has(x.e));
   const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:''):'Sense indicar',pay[k],'','pay:'+(k||'-')]}),
     ret={},noret={};for(const d of l){const t=docTotal(d),x=retOf(d,t);if(x)ret[d.moneda]=(ret[d.moneda]||0)+x;if(t-x)noret[d.moneda]=(noret[d.moneda]||0)+t-x}
   const retRows=[['A retornar o no',null,'sec'],...(Object.keys(ret).length?[['A retornar',ret,'','ret:1']]:[]),...(Object.keys(noret).length?[['No retornable',noret,'','ret:0']]:[])],
@@ -1002,7 +1037,7 @@ function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}
    +(big.length?`<div class="card" id="c347"><h3>Model 347</h3><p class="mute" style="margin:0 0 6px">Establiments d'aquest resum que passen de ${esc(money(L347,'EUR'))} en un any, IVA inclòs, comptant tot el grup. Normalment s'han de declarar al model 347: digues-ho a la gestoria.</p><div class="scroll"><table><tbody>
      ${big.map(x=>`<tr><td><button class="lk" data-fit="est:${esc(x.e)}">${esc(x.e)}</button></td><td>${x.y}</td><td class="num">${esc(money(x.t,'EUR'))}</td></tr>`).join('')}</tbody></table></div></div>`:'')
    +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat).map(([k,v])=>[k,v,'','lcat:'+k]),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
-  $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
+  $('#prodBox').hidden=!l.some(d=>linesOf(d).length);if(!$('#prodBox').hidden)rProd()}
 for(const s of['#mRes','#fEst','#fCat','#fPay','#fRet','#dFrom','#dTo'])$(s).onchange=rRes;
 $('#fClr').onclick=()=>{for(const s of['#fEst','#fCat','#fPay','#fRet'])$(s).value='';rRes()};
 $('#v-resum').addEventListener('click',e=>{const b=e.target.closest('[data-srt]');if(!b)return;const k=b.dataset.srt,[id,i,n]=k.split(':'),s=srt[id];
@@ -1037,7 +1072,7 @@ function prodMonths(L,c){const mon={};
    <div class="scroll"><table><thead><tr><th>Mes</th><th class="num">Comprat</th><th class="num">Total s/IVA</th><th class="num">Preu mitjà</th></tr></thead><tbody>
    ${R.map(r=>`<tr><td>${esc(mLabel(r.m))}${isLo(r)?' <b>· més barat</b>':isHi(r)?' <span class="mute">· més car</span>':''}</td><td class="num">${esc(fx(r.q))} ${esc(r.u)}</td><td class="num">${esc(money(r.s,c))}</td><td class="num">${esc(money(r.p,c))}</td></tr>`).join('')}</tbody></table></div></div>`}
 /* Dades d'un establiment per a la seva fitxa: el NIF i el que s'hi ha gastat cada any en tot el grup, amb l'avís del 347 */
-function estCard(k,en){const all=gdocs().filter(d=>en(d)===k),Y=byYear(all,en),nifs=[...new Set(all.map(d=>d.nif_proveidor.trim().toUpperCase()).filter(Boolean))],names=[...new Set(all.map(d=>d.proveidor.trim()).filter(n=>n&&n!==k))];
+function estCard(k,en){const all=gdocs().filter(d=>counts(d)&&en(d)===k),Y=byYear(all,en),nifs=[...new Set(all.map(d=>d.nif_proveidor.trim().toUpperCase()).filter(Boolean))],names=[...new Set(all.map(d=>d.proveidor.trim()).filter(n=>n&&n!==k))];
   if(!all.length)return'';
   return`<div class="card" id="estC"><h3>Any per any</h3><p class="mute" style="margin:0 0 6px">${nifs.length?'NIF '+esc(nifs.join(', ')):'Sense NIF en cap document'}${names.length?' · també escrit '+esc(names.slice(0,3).map(n=>'«'+n+'»').join(', ')):''}. Aquí hi compta tot el grup, no només el període i els filtres de dalt.</p>
    ${Y.length?`<div class="scroll"><table><thead><tr><th>Any</th><th class="num">Despeses</th><th class="num">Total amb IVA</th></tr></thead><tbody>
@@ -1047,7 +1082,7 @@ const pKey=s=>String(s??'').trim().toUpperCase();
 function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));$('#res').innerHTML='';$('#prodBox').hidden=true;
   const top=(kind,tit)=>`<button class="ghost" id="fitBack" style="width:100%;margin-bottom:12px">← Torna al resum</button><p class="mute" style="margin:0">${esc(kind)} · segons el període i els filtres de dalt</p><h2 style="margin:0 0 10px">${esc(tit)}</h2>`;
   if(t==='prod'||t==='lcat'){const L=[];
-    for(const d of l)for(const x of d.linies)if(x.descripcio&&(t==='prod'?pKey(x.descripcio)===k:(x.categoria||'Altres')===k))L.push({d,x,p:en(d)});
+    for(const d of l)for(const x of linesOf(d))if(x.descripcio&&(t==='prod'?pKey(x.descripcio)===k:(x.categoria||'Altres')===k))L.push({d,x,p:en(d)});
     const name=t==='prod'?(L[0]?.x.descripcio.trim()||k):k;
     if(!L.length){box.innerHTML=top(t==='prod'?'Producte':'Categoria de producte',name)+'<div class="empty">Cap moviment amb aquest període i aquests filtres.</div>';return}
     const sum={},one=new Set(L.map(r=>r.d.moneda)).size===1?L[0].d.moneda:null;let q=0;for(const{d,x}of L){sum[d.moneda]=(sum[d.moneda]||0)+num(x.total);q+=x.quantitat}
@@ -1080,10 +1115,10 @@ $('#v-resum').addEventListener('click',e=>{const f=e.target.closest('[data-fit]'
 /* línies de les despeses filtrades que passen la cerca i la categoria de producte: [{d, x, p (establiment)}] */
 function pLines(){const q=$('#qp').value.toLowerCase().trim(),lc=$('#fLcat').value,en=estNames(docs),out=[];
   for(const d of period().sort((a,b)=>(a.data||'').localeCompare(b.data||''))){const p=en(d);
-    for(const x of d.linies)if(x.descripcio&&(!lc||(x.categoria||'Altres')===lc)&&(!q||(x.descripcio+' '+p).toLowerCase().includes(q)))out.push({d,x,p})}
+    for(const x of linesOf(d))if(x.descripcio&&(!lc||(x.categoria||'Altres')===lc)&&(!q||(x.descripcio+' '+p).toLowerCase().includes(q)))out.push({d,x,p})}
   return out}
 let prodAll=false;
-function rProd(){fSel($('#fLcat'),'Totes les categories de producte',[...new Set(period().flatMap(d=>d.linies.map(x=>x.categoria||'Altres')))].sort((a,b)=>a.localeCompare(b)).map(k=>[k,k]));
+function rProd(){fSel($('#fLcat'),'Totes les categories de producte',[...new Set(period().flatMap(d=>linesOf(d).map(x=>x.categoria||'Altres')))].sort((a,b)=>a.localeCompare(b)).map(k=>[k,k]));
   const L=pLines(),g={},t={},sum={};
   for(const{d,x,p}of L){const kt=x.descripcio.trim().toUpperCase()+'|'+d.moneda,o=t[kt]??=({n:x.descripcio.trim(),c:d.moneda,u:x.unitat,q:0,s:0});o.q+=x.quantitat;o.s+=num(x.total);sum[d.moneda]=(sum[d.moneda]||0)+num(x.total);
     if(x.total<=0)continue;
