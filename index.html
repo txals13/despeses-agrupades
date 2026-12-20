@@ -822,7 +822,9 @@ function rRet(){const b=$('#edit [data-h=retornar]');if(!b)return;const r=retOf(
 function rChk(){const d=draft,hasL=d.linies.length>0,c=calc(d);
   $('#edit [data-h=base]').placeholder=hasL?fx(c.lb):'';$('#edit [data-h=quota]').placeholder=hasL?fx(c.la-c.lb):'';
   $('#nl').textContent=hasL?`· ${d.linies.length} · ${money(c.lb,d.moneda)} s/IVA`:'· cap';
-  $('#chk').innerHTML=c.m.length?c.m.map(t=>`<div class="warn">${esc(t)}</div>`).join(''):c.ok?`<p class="good">✓ Els imports quadren amb el total (${esc(money(d.total,d.moneda))})</p>`:''}
+  const dd=dedu(d);
+  $('#chk').innerHTML=(c.m.length?c.m.map(t=>`<div class="warn">${esc(t)}</div>`).join(''):c.ok?`<p class="good">✓ Els imports quadren amb el total (${esc(money(d.total,d.moneda))})</p>`:'')
+   +(dd&&!dd.ok?`<p class="mute" id="dedN" style="margin:6px 0">Amb aquestes dades, l'IVA (${esc(money(dd.iva,d.moneda))}) no es podria deduir: ${esc(dd.why.join(', '))}.</p>`:'')}
 $('#edit').addEventListener('input',e=>{
   const t=e.target,h=t.dataset.h;
   if(h){
@@ -886,7 +888,16 @@ const paySplit=(d,t)=>{const e=cashOf(d,t);return e?[['efectiu',e],[payKey(d),t-
 /* Import a retornar a qui ha pagat. Si la despesa té la casella marcada o desmarcada a mà (retornar true/false), és tot
    o res; si no s'ha tocat (null), és el que s'ha pagat amb targeta personal o en efectiu. */
 const retOf=(d,t=docTotal(d))=>d.retornar===true?t:d.retornar===false?0:paySplit(d,t).reduce((a,[p,x])=>a+(/^(personal|efectiu)/.test(p)?x:0),0);
-const docCard=d=>`<div class="card doc" data-open="${esc(d.id)}"><h3>${esc(d.proveidor)}</h3><span class="t num">${esc(money(docTotal(d),d.moneda))}</span>
+/* Si l'IVA d'una despesa es pot deduir, segons les dades que té: cal una factura (no un tiquet, un rebut ni un albarà) amb
+   número, data i el NIF de qui la fa. Torna null si la despesa no porta IVA; si no, {ok, iva, why:[motius]}. És una pista
+   per saber quines factures cal demanar, no un consell fiscal: l'última paraula la té la gestoria. */
+const DEDT=['factura','subministrament'];
+function dedu(d){const t=docTotal(d),iva=t-docBase(d);if(Math.abs(iva)<0.005)return null;const why=[];
+  if(!DEDT.includes(d.tipus))why.push(d.tipus==='altre'?'no consta que sigui una factura':`és un ${d.tipus}, no una factura`);
+  if(!d.nif_proveidor.trim())why.push('falta el NIF de l\'establiment');else if(nifOk(d.nif_proveidor)===false)why.push('el NIF no és vàlid');
+  if(!d.numero.trim())why.push('falta el número');if(!d.data)why.push('falta la data');
+  return{ok:!why.length,iva,why}}
+const docCard=(d,extra)=>`<div class="card doc" data-open="${esc(d.id)}"><h3>${esc(d.proveidor)}</h3><span class="t num">${esc(money(docTotal(d),d.moneda))}</span>${typeof extra==='string'&&extra?`<span class="mute" style="grid-column:1/-1;order:9">${esc(extra)}</span>`:''}
  <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc((payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':'')+(retOf(d)?' · a retornar':''))}${calc(d).m.length?' ⚠':''}</span></div>`;
 document.body.addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)open(c.dataset.open)});
 const months=()=>[...new Set(gdocs().map(d=>(d.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
@@ -960,10 +971,12 @@ function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}
     for(const x of d.linies)add(lcat,x.categoria||'Altres',c,x.total)}
   const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:''):'Sense indicar',pay[k],'','pay:'+(k||'-')]}),
     ret={},noret={};for(const d of l){const t=docTotal(d),x=retOf(d,t);if(x)ret[d.moneda]=(ret[d.moneda]||0)+x;if(t-x)noret[d.moneda]=(noret[d.moneda]||0)+t-x}
-  const retRows=[['A retornar o no',null,'sec'],...(Object.keys(ret).length?[['A retornar',ret,'','ret:1']]:[]),...(Object.keys(noret).length?[['No retornable',noret,'','ret:0']]:[])];
+  const retRows=[['A retornar o no',null,'sec'],...(Object.keys(ret).length?[['A retornar',ret,'','ret:1']]:[]),...(Object.keys(noret).length?[['No retornable',noret,'','ret:0']]:[])],
+    dOk={},dNo={};for(const d of l){const x=dedu(d);if(x){const o=x.ok?dOk:dNo;o[d.moneda]=(o[d.moneda]||0)+x.iva}}
+  const dedRows=Object.keys(dOk).length||Object.keys(dNo).length?[['IVA, segons si hi ha factura completa',null,'sec'],...(Object.keys(dOk).length?[['IVA de factures completes',dOk,'','ded:1']]:[]),...(Object.keys(dNo).length?[['IVA que no es podria deduir',dNo,'','ded:0']]:[])]:[];
   $('#res').innerHTML=(one?`<div class="kpi"><div>Total amb IVA<b class="num" style="text-align:left">${esc(money(tot[one],one))}</b></div><div>Base sense IVA<b class="num" style="text-align:left">${esc(money(base[one],one))}</b></div>
    <div>IVA<b class="num" style="text-align:left">${esc(money(tot[one]-base[one],one))}</b></div><div>Despeses<b>${l.length}</b></div></div>`:'')
-   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v,'','cat:'+k]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows,...retRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
+   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v,'','cat:'+k]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows,...retRows,...dedRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
    +tbl('Per establiment',sorted(est).slice(0,15).map(([k,v])=>[k,v,'','est:'+k]),curs,'','re','Establiment')
    +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat).map(([k,v])=>[k,v,'','lcat:'+k]),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
   $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
@@ -1024,8 +1037,10 @@ function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sor
      ${show.map(({d,x,p})=>`<tr data-open="${esc(d.id)}"><td>${esc(fDate(d.data))}</td><td>${esc(t==='prod'?p:x.descripcio)}</td><td class="num">${esc(fx(x.quantitat))} ${esc(x.unitat)}</td><td class="num">${esc(money(x.preu,d.moneda))}</td><td class="num">${esc(money(x.total,d.moneda))}</td></tr>`).join('')}</tbody></table></div>
      ${M.length>N&&!fit.all?`<button class="ghost" id="fitMore" style="width:100%;margin-top:8px">Mostra'ls tots (${M.length})</button>`:''}</div>`;
     box.innerHTML=h;return}
-  const D=l.filter(d=>t==='cat'?catOf(d)===k:t==='est'?en(d)===k:t==='ret'?(k==='1')===!!retOf(d):payKeys(d).includes(k)),tit=t==='pay'?payLab(k==='-'?'':k):t==='ret'?(k==='1'?'A retornar':'No retornable'):k;
-  box.innerHTML=top(t==='cat'?'Categoria':t==='est'?'Establiment':t==='ret'?'Retorn':'Forma de pagament',tit)+(D.length?`<p class="mute">${D.length} ${D.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(D)))}${t==='pay'&&D.some(d=>cashOf(d))?' · les pagades a mitges hi surten senceres':''}</p>`+D.map(docCard).join(''):'<div class="empty">Cap despesa amb aquest període i aquests filtres.</div>')}
+  const D=l.filter(d=>t==='cat'?catOf(d)===k:t==='est'?en(d)===k:t==='ret'?(k==='1')===!!retOf(d):t==='ded'?dedu(d)?.ok===(k==='1'):payKeys(d).includes(k)),tit=t==='pay'?payLab(k==='-'?'':k):t==='ret'?(k==='1'?'A retornar':'No retornable'):t==='ded'?(k==='1'?'Factures completes':'IVA que no es podria deduir'):k;
+  box.innerHTML=top(t==='cat'?'Categoria':t==='est'?'Establiment':t==='ret'?'Retorn':t==='ded'?'IVA':'Forma de pagament',tit)
+   +(t==='ded'&&k==='0'?'<p class="mute" style="margin:0 0 8px">Per deduir l\'IVA cal una factura amb número, data i el NIF de qui la fa. A cada despesa hi diu què li falta; si es pot, demana la factura a l\'establiment.</p>':'')
+   +(D.length?`<p class="mute">${D.length} ${D.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(D)))}${t==='pay'&&D.some(d=>cashOf(d))?' · les pagades a mitges hi surten senceres':''}</p>`+D.map(d=>docCard(d,t==='ded'&&k==='0'?'IVA '+money(dedu(d).iva,d.moneda)+' · '+dedu(d).why.join(', '):'')).join(''):'<div class="empty">Cap despesa amb aquest període i aquests filtres.</div>')}
 $('#v-resum').addEventListener('click',e=>{const f=e.target.closest('[data-fit]'),id=e.target.id;
   if(f){const v=f.dataset.fit,i=v.indexOf(':');if(!fit)fitY=scrollY;fit={t:v.slice(0,i),k:v.slice(i+1)};rRes();scrollTo(0,0)}
   else if(id==='fitBack'){fit=null;rRes();scrollTo(0,fitY)}
@@ -1059,9 +1074,9 @@ async function csv(rows,name){
   const data='\uFEFF'+rows.map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
   try{if(!dl)throw 0;await dl.save({filename:name,data});}catch(e){try{await navigator.clipboard.writeText(data);toast('CSV copiat al porta-retalls')}catch(_){toast('No s\'ha pogut exportar')}}}
 const fName=s=>(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+s+(perLab($('#mRes').value)?' '+perLab($('#mRes').value):'')+'.csv';
-$('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','En efectiu','A retornar','Notes']];
+$('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','En efectiu','A retornar','IVA deduïble','Notes']];
   for(const d of period().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))){const t=docTotal(d),b=docBase(d);
-    rows.push([gName(d.grup),d.data,d.hora,d.categoria,d.proveidor,d.nif_proveidor,d.tipus,d.numero,d.concepte,r2(b),r2(t-b),r2(t),d.moneda,PAY[d.pagat]||'',d.targeta,cashOf(d,t)?r2(cashOf(d,t)):'',retOf(d,t)?r2(retOf(d,t)):'',d.notes])}
+    rows.push([gName(d.grup),d.data,d.hora,d.categoria,d.proveidor,d.nif_proveidor,d.tipus,d.numero,d.concepte,r2(b),r2(t-b),r2(t),d.moneda,PAY[d.pagat]||'',d.targeta,cashOf(d,t)?r2(cashOf(d,t)):'',retOf(d,t)?r2(retOf(d,t)):'',(x=>x?x.ok?'sí':'no: '+x.why.join(', '):'')(dedu(d)),d.notes])}
   csv(rows,fName('despeses'))};
 $('#csvL').onclick=()=>{const rows=[['Data','Establiment','Tipus','Número','Descripció','Categoria','Quantitat','Unitat','Preu s/IVA','IVA %','Total s/IVA','Moneda']];
   for(const{d,x}of pLines())rows.push([d.data,d.proveidor,d.tipus,d.numero,x.descripcio,x.categoria,x.quantitat,x.unitat,x.preu,x.iva,x.total,d.moneda]);
