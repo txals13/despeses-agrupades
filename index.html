@@ -160,7 +160,7 @@ tr:last-child td{border-bottom:0}
 <section class="view" id="v-resum">
  <div class="tools"><select id="mRes" aria-label="Període"></select><button class="ghost" id="csv">Exporta CSV</button></div>
  <div class="filt" id="rng" hidden><label class="mute">Des del<input type="date" id="dFrom"></label><label class="mute">Fins al<input type="date" id="dTo"></label></div>
- <div class="filt" id="filt" hidden><select id="fEst" aria-label="Filtra per establiment"></select><select id="fCat" aria-label="Filtra per categoria"></select><select id="fPay" aria-label="Filtra per forma de pagament"></select><button class="ghost" id="fClr" hidden>Treu els filtres</button></div>
+ <div class="filt" id="filt" hidden><select id="fEst" aria-label="Filtra per establiment"></select><select id="fCat" aria-label="Filtra per categoria"></select><select id="fPay" aria-label="Filtra per forma de pagament"></select><select id="fRet" aria-label="Filtra per si és a retornar"><option value="">A retornar o no</option><option value="1">Només a retornar</option><option value="0">Només no retornables</option></select><button class="ghost" id="fClr" hidden>Treu els filtres</button></div>
  <div id="fitxa" hidden></div>
  <div id="res"></div>
  <div id="prodBox" hidden>
@@ -705,7 +705,7 @@ function norm(o){
     proveidor:o.proveidor||'',nif_proveidor:o.nif_proveidor||'',tipus:TIPUS.includes(o.tipus)?o.tipus:'altre',numero:o.numero||'',albara:o.albara||'',
     data:/^\d{4}-\d\d-\d\d$/.test(o.data||'')?o.data:'',hora:/^\d\d:\d\d/.test(o.hora||'')?o.hora.slice(0,5):'',
     categoria:cat,concepte:o.concepte||'',moneda:/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR',
-    pagat:Object.hasOwn(PAY,o.pagat||'')?o.pagat:'',targeta:String(o.targeta||'').replace(/\D/g,'').slice(-4),en_efectiu:nn(o.en_efectiu),
+    pagat:Object.hasOwn(PAY,o.pagat||'')?o.pagat:'',targeta:String(o.targeta||'').replace(/\D/g,'').slice(-4),en_efectiu:nn(o.en_efectiu),retornar:o.retornar===true||o.retornar===false?o.retornar:null,
     linies,iva:(o.iva||[]).map(x=>({tipus:num(x.tipus),base:num(x.base),quota:num(x.quota)})),
     base:nn(o.base),quota:nn(o.quota),total:nn(o.total),notes:o.notes||'',imgs:o.imgs||[],pdfs:o.pdfs||[],
     creat:o.creat||new Date().toISOString(),actualitzat:o.actualitzat||''}
@@ -769,6 +769,7 @@ function rEdit(){
    <div><label>Pagat amb</label><select data-h="pagat"><option value="">Sense indicar</option>${Object.entries(PAY).map(([k,t])=>`<option value="${k}"${k===d.pagat?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
    <div><label>Targeta acabada en</label><input data-h="targeta" inputmode="numeric" maxlength="4" value="${esc(d.targeta)}"></div>
    <div><label>D'això, en efectiu</label><input data-h="en_efectiu" inputmode="decimal" value="${v(d.en_efectiu)}" placeholder="Si es va pagar a mitges"></div>
+   <div class="full"><label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);min-height:44px"><input type="checkbox" data-h="retornar" style="width:22px;height:22px;flex:none"${retOf(d)?' checked':''}><span>A retornar <span class="mute" id="retAmt"></span></span></label></div>
    <div><label>Tipus de document</label><select data-h="tipus">${opt(TIPUS,d.tipus)}</select></div>
    <div><label>Número</label><input data-h="numero" value="${esc(d.numero)}"></div>
    <div><label>NIF de l'establiment</label><input data-h="nif_proveidor" value="${esc(d.nif_proveidor)}"></div>
@@ -784,8 +785,11 @@ function rEdit(){
    <button class="ghost" id="addL" style="width:100%;margin-top:8px">+ Afegeix línia</button></details>
   <div class="card"><label class="mute">Notes</label><input data-h="notes" value="${esc(d.notes)}"></div>
   <div class="bar">${saved?'<button class="ghost" id="delD" style="color:var(--bad)">Esborra</button>':'<button class="ghost" id="cancel">Descarta</button>'}<button class="pri" id="save">${saved?'Desa canvis':'Desa'}</button></div>`;
-  rChk();snap();hydrate($('#edit'));
+  rRet();rChk();snap();hydrate($('#edit'));
 }
+/* la casella «A retornar»: mentre no es toca segueix la forma de pagament; un cop tocada, mana el que s'hi ha marcat */
+function rRet(){const b=$('#edit [data-h=retornar]');if(!b)return;const r=retOf(draft);if(draft.retornar==null)b.checked=!!r;
+  $('#retAmt').textContent=r?'· '+money(r,draft.moneda)+(draft.retornar==null?' (pagat amb targeta personal o en efectiu)':''):draft.retornar===false?'· marcada com a no retornable':''}
 function rChk(){const d=draft,hasL=d.linies.length>0,c=calc(d);
   $('#edit [data-h=base]').placeholder=hasL?fx(c.lb):'';$('#edit [data-h=quota]').placeholder=hasL?fx(c.la-c.lb):'';
   $('#nl').textContent=hasL?`· ${d.linies.length} · ${money(c.lb,d.moneda)} s/IVA`:'· cap';
@@ -797,8 +801,9 @@ $('#edit').addEventListener('input',e=>{
     else if(h==='moneda'){const m=t.value.trim().toUpperCase();if(/^[A-Z]{3}$/.test(m))draft.moneda=m}
     else if(h==='targeta'){draft.targeta=t.value=t.value.replace(/\D/g,'').slice(0,4);
       if(draft._auto||!draft.pagat){const p=payFor(draft.targeta);if(p){draft.pagat=p;draft._auto=true;$('#edit [data-h=pagat]').value=p}}}
+    else if(h==='retornar')draft.retornar=t.checked;
     else{draft[h]=t.value;if(h==='pagat')draft._auto=false}
-    rChk();snap();return}
+    rRet();rChk();snap();return}
   const ln=t.closest('.ln');if(ln&&t.dataset.k){const l=draft.linies[ln.dataset.i],k=t.dataset.k;
     l[k]=['quantitat','preu','iva','total'].includes(k)?num(t.value):t.value;
     if(k==='quantitat'||k==='preu'){const tot=ln.querySelector('[data-k=total]');l.total=r2(l.quantitat*l.preu);tot.value=l.total}
@@ -849,8 +854,11 @@ const payOrd=k=>{const i=Object.keys(PAY).indexOf(k.split('|')[0]);return i<0?99
 /* una despesa pagada a mitges: la part en efectiu (en_efectiu) va a «Efectiu» i la resta a la forma de pagament indicada */
 const cashOf=(d,t=docTotal(d))=>{const e=d.en_efectiu;return e&&d.pagat!=='efectiu'&&e*t>0&&Math.abs(e)<Math.abs(t)?e:0};
 const paySplit=(d,t)=>{const e=cashOf(d,t);return e?[['efectiu',e],[payKey(d),t-e]]:[[payKey(d),t]]};
+/* Import a retornar a qui ha pagat. Si la despesa té la casella marcada o desmarcada a mà (retornar true/false), és tot
+   o res; si no s'ha tocat (null), és el que s'ha pagat amb targeta personal o en efectiu. */
+const retOf=(d,t=docTotal(d))=>d.retornar===true?t:d.retornar===false?0:paySplit(d,t).reduce((a,[p,x])=>a+(/^(personal|efectiu)/.test(p)?x:0),0);
 const docCard=d=>`<div class="card doc" data-open="${esc(d.id)}"><h3>${esc(d.proveidor)}</h3><span class="t num">${esc(money(docTotal(d),d.moneda))}</span>
- <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc((payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':''))}${calc(d).m.length?' ⚠':''}</span></div>`;
+ <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc((payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':'')+(retOf(d)?' · a retornar':''))}${calc(d).m.length?' ⚠':''}</span></div>`;
 document.body.addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)open(c.dataset.open)});
 const months=()=>[...new Set(gdocs().map(d=>(d.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
 function fillM(sel,allLabel){const v=sel.value,ms=months();sel.innerHTML=`<option value="">${allLabel}</option>`+ms.map(m=>`<option value="${m}">${esc(mLabel(m))}</option>`).join('');sel.value=ms.includes(v)?v:''}
@@ -896,14 +904,14 @@ function fillPer(){const sel=$('#mRes'),v=sel.value,ms=months(),ys=[...new Set(m
 const monthDocs=()=>{const v=$('#mRes').value;return gdocs().filter(d=>perIn(v,d.data||''))};
 const catOf=d=>d.categoria||'Sense categoria',payKeys=d=>paySplit(d,docTotal(d)).map(x=>x[0]||'-');
 const payLab=k=>{const[p,n]=k.split('|');return PAY[p]?PAY[p]+(n?' ···· '+n:''):'Sense indicar'};
-function period(){const e=$('#fEst').value,c=$('#fCat').value,p=$('#fPay').value,en=estNames(docs);
-  return monthDocs().filter(d=>(!e||en(d)===e)&&(!c||catOf(d)===c)&&(!p||payKeys(d).includes(p)))}
+function period(){const e=$('#fEst').value,c=$('#fCat').value,p=$('#fPay').value,r=$('#fRet').value,en=estNames(docs);
+  return monthDocs().filter(d=>(!e||en(d)===e)&&(!c||catOf(d)===c)&&(!p||payKeys(d).includes(p))&&(!r||(r==='1')===!!retOf(d)))}
 const fSel=(sel,all,opts)=>{const v=sel.value;sel.innerHTML=`<option value="">${esc(all)}</option>`+opts.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('');sel.value=opts.some(o=>o[0]===v)?v:''};
 function rFilt(){const l=monthDocs(),en=estNames(docs),u=a=>[...new Set(a)].sort((a,b)=>a.localeCompare(b));
   fSel($('#fEst'),'Tots els establiments',u(l.map(en)).map(k=>[k,k]));
   fSel($('#fCat'),'Totes les categories',u(l.map(catOf)).map(k=>[k,k]));
   fSel($('#fPay'),'Totes les formes de pagament',[...new Set(l.flatMap(payKeys))].sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>[k,payLab(k==='-'?'':k)]));
-  $('#filt').hidden=!gdocs().length;$('#fClr').hidden=!['#fEst','#fCat','#fPay'].some(s=>$(s).value)}
+  $('#filt').hidden=!gdocs().length;$('#fClr').hidden=!['#fEst','#fCat','#fPay','#fRet'].some(s=>$(s).value)}
 /* El mateix establiment pot venir escrit de maneres diferents («Gros Mercat Olot», «GROS MERCAT OLOT», «Gros Mercat
    Olot, S.L.»). Als resums compta com un de sol: mateix nom sense majúscules, accents, signes ni forma jurídica, o
    mateix NIF. Es mostra la manera que més vegades s'ha escrit. Les despeses guardades no es toquen. */
@@ -921,15 +929,17 @@ function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}
   for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
     add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;for(const[p,x]of paySplit(d,t))add(pay,p,c,x);add(est,en(d),c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
     for(const x of d.linies)add(lcat,x.categoria||'Altres',c,x.total)}
-  const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:'')+(p==='personal'||p==='efectiu'?' · a retornar':''):'Sense indicar',pay[k],'','pay:'+(k||'-')]});
+  const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:''):'Sense indicar',pay[k],'','pay:'+(k||'-')]}),
+    ret={},noret={};for(const d of l){const t=docTotal(d),x=retOf(d,t);if(x)ret[d.moneda]=(ret[d.moneda]||0)+x;if(t-x)noret[d.moneda]=(noret[d.moneda]||0)+t-x}
+  const retRows=[['A retornar o no',null,'sec'],...(Object.keys(ret).length?[['A retornar',ret,'','ret:1']]:[]),...(Object.keys(noret).length?[['No retornable',noret,'','ret:0']]:[])];
   $('#res').innerHTML=(one?`<div class="kpi"><div>Total amb IVA<b class="num" style="text-align:left">${esc(money(tot[one],one))}</b></div><div>Base sense IVA<b class="num" style="text-align:left">${esc(money(base[one],one))}</b></div>
    <div>IVA<b class="num" style="text-align:left">${esc(money(tot[one]-base[one],one))}</b></div><div>Despeses<b>${l.length}</b></div></div>`:'')
-   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v,'','cat:'+k]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
+   +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v,'','cat:'+k]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows,...retRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
    +tbl('Per establiment',sorted(est).slice(0,15).map(([k,v])=>[k,v,'','est:'+k]),curs,'','re','Establiment')
    +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat).map(([k,v])=>[k,v,'','lcat:'+k]),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
   $('#prodBox').hidden=!l.some(d=>d.linies.length);if(!$('#prodBox').hidden)rProd()}
-for(const s of['#mRes','#fEst','#fCat','#fPay','#dFrom','#dTo'])$(s).onchange=rRes;
-$('#fClr').onclick=()=>{for(const s of['#fEst','#fCat','#fPay'])$(s).value='';rRes()};
+for(const s of['#mRes','#fEst','#fCat','#fPay','#fRet','#dFrom','#dTo'])$(s).onchange=rRes;
+$('#fClr').onclick=()=>{for(const s of['#fEst','#fCat','#fPay','#fRet'])$(s).value='';rRes()};
 $('#v-resum').addEventListener('click',e=>{const b=e.target.closest('[data-srt]');if(!b)return;const k=b.dataset.srt,[id,i,n]=k.split(':'),s=srt[id];
   srt[id]=s&&s.c===+i?{c:+i,d:-s.d}:{c:+i,d:n?-1:1};rRes();$(`[data-srt="${k}"]`)?.focus()});
 
@@ -985,8 +995,8 @@ function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sor
      ${show.map(({d,x,p})=>`<tr data-open="${esc(d.id)}"><td>${esc(fDate(d.data))}</td><td>${esc(t==='prod'?p:x.descripcio)}</td><td class="num">${esc(fx(x.quantitat))} ${esc(x.unitat)}</td><td class="num">${esc(money(x.preu,d.moneda))}</td><td class="num">${esc(money(x.total,d.moneda))}</td></tr>`).join('')}</tbody></table></div>
      ${M.length>N&&!fit.all?`<button class="ghost" id="fitMore" style="width:100%;margin-top:8px">Mostra'ls tots (${M.length})</button>`:''}</div>`;
     box.innerHTML=h;return}
-  const D=l.filter(d=>t==='cat'?catOf(d)===k:t==='est'?en(d)===k:payKeys(d).includes(k)),tit=t==='pay'?payLab(k==='-'?'':k):k;
-  box.innerHTML=top(t==='cat'?'Categoria':t==='est'?'Establiment':'Forma de pagament',tit)+(D.length?`<p class="mute">${D.length} ${D.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(D)))}${t==='pay'&&D.some(d=>cashOf(d))?' · les pagades a mitges hi surten senceres':''}</p>`+D.map(docCard).join(''):'<div class="empty">Cap despesa amb aquest període i aquests filtres.</div>')}
+  const D=l.filter(d=>t==='cat'?catOf(d)===k:t==='est'?en(d)===k:t==='ret'?(k==='1')===!!retOf(d):payKeys(d).includes(k)),tit=t==='pay'?payLab(k==='-'?'':k):t==='ret'?(k==='1'?'A retornar':'No retornable'):k;
+  box.innerHTML=top(t==='cat'?'Categoria':t==='est'?'Establiment':t==='ret'?'Retorn':'Forma de pagament',tit)+(D.length?`<p class="mute">${D.length} ${D.length===1?'despesa':'despeses'} · ${esc(totTxt(totals(D)))}${t==='pay'&&D.some(d=>cashOf(d))?' · les pagades a mitges hi surten senceres':''}</p>`+D.map(docCard).join(''):'<div class="empty">Cap despesa amb aquest període i aquests filtres.</div>')}
 $('#v-resum').addEventListener('click',e=>{const f=e.target.closest('[data-fit]'),id=e.target.id;
   if(f){const v=f.dataset.fit,i=v.indexOf(':');if(!fit)fitY=scrollY;fit={t:v.slice(0,i),k:v.slice(i+1)};rRes();scrollTo(0,0)}
   else if(id==='fitBack'){fit=null;rRes();scrollTo(0,fitY)}
@@ -1020,9 +1030,9 @@ async function csv(rows,name){
   const data='\uFEFF'+rows.map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
   try{if(!dl)throw 0;await dl.save({filename:name,data});}catch(e){try{await navigator.clipboard.writeText(data);toast('CSV copiat al porta-retalls')}catch(_){toast('No s\'ha pogut exportar')}}}
 const fName=s=>(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+s+(perLab($('#mRes').value)?' '+perLab($('#mRes').value):'')+'.csv';
-$('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','En efectiu','Notes']];
+$('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','En efectiu','A retornar','Notes']];
   for(const d of period().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora))){const t=docTotal(d),b=docBase(d);
-    rows.push([gName(d.grup),d.data,d.hora,d.categoria,d.proveidor,d.nif_proveidor,d.tipus,d.numero,d.concepte,r2(b),r2(t-b),r2(t),d.moneda,PAY[d.pagat]||'',d.targeta,cashOf(d,t)?r2(cashOf(d,t)):'',d.notes])}
+    rows.push([gName(d.grup),d.data,d.hora,d.categoria,d.proveidor,d.nif_proveidor,d.tipus,d.numero,d.concepte,r2(b),r2(t-b),r2(t),d.moneda,PAY[d.pagat]||'',d.targeta,cashOf(d,t)?r2(cashOf(d,t)):'',retOf(d,t)?r2(retOf(d,t)):'',d.notes])}
   csv(rows,fName('despeses'))};
 $('#csvL').onclick=()=>{const rows=[['Data','Establiment','Tipus','Número','Descripció','Categoria','Quantitat','Unitat','Preu s/IVA','IVA %','Total s/IVA','Moneda']];
   for(const{d,x}of pLines())rows.push([d.data,d.proveidor,d.tipus,d.numero,x.descripcio,x.categoria,x.quantitat,x.unitat,x.preu,x.iva,x.total,d.moneda]);

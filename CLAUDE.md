@@ -34,7 +34,7 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   (targetes conegudes, `[{n:'1234',t:'empresa'|'personal'}]`; `dg_card` és
   l'antiga targeta única d'empresa i encara es llegeix si no hi ha llista).
 - Una despesa: `id, grup, proveidor, nif_proveidor, tipus, numero, albara,
-  data, hora, categoria, concepte, moneda, pagat, targeta, en_efectiu, linies[], iva[],
+  data, hora, categoria, concepte, moneda, pagat, targeta, en_efectiu, retornar, linies[], iva[],
   base, quota, total, notes, imgs[], pdfs[], creat, actualitzat`. `norm()` és
   l'únic lloc on es defineix la forma.
 - El total i l'IVA impresos manen; les línies són el detall i poden no

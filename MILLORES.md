@@ -45,6 +45,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 32 | Les fotos es guarden dretes: la lectura diu quants graus cal girar cada pàgina perquè el text es llegeixi dret (`girs`) i l'app la gira abans de desar-la; al visor hi ha un botó per girar a mà una foto 90 graus, també d'una despesa ja guardada | Fet (el gir automàtic, amb una resposta simulada; falta veure si Gemini l'encerta) | Comprovar | pendent |
 | 33 | A la fitxa d'un producte, «Mes a mes»: quantitat, import i preu mitjà de cada mes, amb els mesos més barats i més cars marcats, i un gràfic del preu mitjà al llarg dels mesos per veure quan surt més barat | Fet | Comprovar | pendent |
 | 34 | La casella de la clau de Gemini ja no és de tipus contrasenya (es continua veient amb punts): el navegador la prenia per un inici de sessió i oferia desar la contrasenya cada vegada que s'omplia una altra casella | Fet (falta confirmar-ho a Chrome amb el gestor de contrasenyes actiu) | Comprovar | pendent |
+| 35 | Casella «A retornar» a cada despesa (`retornar`): mentre no es toca segueix la forma de pagament (targeta personal o efectiu, i en un pagament a mitges només la part en efectiu); marcada o desmarcada a mà, mana. El resum dona l'import a retornar i el no retornable, es pot filtrar per això, surt a la llista i a l'exportació CSV | Fet | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
