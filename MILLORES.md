@@ -44,6 +44,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 31 | La llista de despeses es pot ordenar: per data (noves o antigues primer), import, establiment, categoria, número de document o últimes entrades; l'ordre triat es recorda a l'aparell | Fet | Comprovar | pendent |
 | 32 | Les fotos es guarden dretes: la lectura diu quants graus cal girar cada pàgina perquè el text es llegeixi dret (`girs`) i l'app la gira abans de desar-la; al visor hi ha un botó per girar a mà una foto 90 graus, també d'una despesa ja guardada | Fet (el gir automàtic, amb una resposta simulada; falta veure si Gemini l'encerta) | Comprovar | pendent |
 | 33 | A la fitxa d'un producte, «Mes a mes»: quantitat, import i preu mitjà de cada mes, amb els mesos més barats i més cars marcats, i un gràfic del preu mitjà al llarg dels mesos per veure quan surt més barat | Fet | Comprovar | pendent |
+| 34 | La casella de la clau de Gemini ja no és de tipus contrasenya (es continua veient amb punts): el navegador la prenia per un inici de sessió i oferia desar la contrasenya cada vegada que s'omplia una altra casella | Fet (falta confirmar-ho a Chrome amb el gestor de contrasenyes actiu) | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 
