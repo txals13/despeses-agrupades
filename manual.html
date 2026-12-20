@@ -59,6 +59,7 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
   <li><a href="#grups">Grups</a></li>
   <li><a href="#copia">Còpia de seguretat i altres equips</a></li>
   <li><a href="#dades">On són les dades</a></li>
+  <li><a href="#negoci">Si el grup és un negoci</a></li>
  </ol>
 </nav>
 
@@ -236,6 +237,7 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
  <ul>
   <li><b class="bt">Obre</b> el tria per treballar-hi (també es pot fer amb el desplegable de dalt).</li>
   <li><b class="bt">Canvia el nom</b> el reanomena.</li>
+  <li><b class="bt">Categories</b> obre la llista de categories del grup, una per línia. Hi pots escriure les teves o posar-hi d'un toc les d'un negoci o les de viatge. Són les que l'app proposa en llegir un document d'aquell grup.</li>
   <li><b class="bt">Tanca</b> el dona per acabat: queda al final de la llista i es pot reobrir.</li>
   <li><b class="bt">Esborra</b> elimina el grup amb totes les seves despeses i fotos. No es pot desfer.</li>
  </ul>
@@ -266,6 +268,33 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
   <li>L'únic que surt de l'aparell són les fotos i els PDF que s'envien a Google perquè Gemini els llegeixi.</li>
   <li>Un cop oberta, l'app funciona sense cobertura: pots fer fotos i entrar despeses a mà, i la lectura es fa quan torna la connexió.</li>
  </ul>
+</section>
+
+<section id="negoci">
+ <h2>11. Si el grup és un negoci</h2>
+ <p>Un grup també pot ser un negoci petit: s'hi van pujant les factures i els tiquets de tot l'any. Aquestes eines hi ajuden. Aquesta part del manual no té captures.</p>
+ <h3>Categories del negoci</h3>
+ <p>A <b class="bt">Grups</b>, toca <b class="bt">Categories</b> al grup i després <b class="bt">Posa les d'un negoci</b>: gènere, material, subministraments, lloguer, assegurances… Canvia-les com vulguis i toca <b class="bt">Desa</b>.</p>
+ <h3>Albarans i factures</h3>
+ <p>Si un proveïdor et porta el gènere amb albarà i factura a final de mes, puja les dues coses. Mentre la factura no arriba, l'albarà compta com a despesa. Quan la puges, els albarans que inclou <strong>deixen de sumar</strong>, perquè la compra no surti dos cops.</p>
+ <ul>
+  <li>Si la factura porta escrits els números dels albarans (casella <strong>Albarans que inclou</strong>), es lliguen sols.</li>
+  <li>Si no, obre la factura: a <strong>Albarans d'aquesta factura</strong> surten els albarans d'aquell establiment. Marca els seus; a sota hi diu si sumen el mateix que la factura.</li>
+  <li>També es pot fer des de l'albarà, a <strong>Factura que inclou aquest albarà</strong>.</li>
+ </ul>
+ <p>A la llista de despeses, un albarà ja facturat hi diu «ja facturat, no suma».</p>
+ <h3>L'IVA que es pot deduir</h3>
+ <p>Per deduir l'IVA cal una factura amb número, data i el NIF de qui la fa. Quan a una despesa li falta alguna cosa, l'editor ho diu a sota dels imports. Al <b class="bt">Resum</b>, la fila <strong>IVA que no es podria deduir</strong> obre la llista d'aquestes despeses amb què falta a cadascuna, per saber quines factures cal demanar.</p>
+ <div class="nota">És una pista, no un consell fiscal: l'app només mira si hi ha les dades. Què es pot deduir de debò ho diu la gestoria.</div>
+ <h3>La fitxa d'un proveïdor i el model 347</h3>
+ <p>Al Resum, toca un establiment: a dalt surt el seu NIF i una taula <strong>Any per any</strong> amb tot el que s'hi ha gastat. Si un any passa de 3.005,06 € amb IVA, hi diu «model 347», i el Resum té una targeta <strong>Model 347</strong> amb tots els que hi passen. Són els proveïdors que normalment s'han de declarar: avisa'n la gestoria.</p>
+ <h3>El paquet per a la gestoria</h3>
+ <p>Al Resum, tria el període (per exemple un trimestre) i toca <b class="bt">Per a la gestoria: llibre de factures i documents (.zip)</b>. Baixa un fitxer amb:</p>
+ <ul>
+  <li>el <strong>llibre de factures rebudes</strong>, que s'obre amb Excel: una fila per factura i tipus d'IVA, amb el NIF, la base, la quota, el total i si l'IVA es podria deduir;</li>
+  <li>la carpeta <strong>documents</strong>, amb les fotos i els PDF, numerats igual que al llibre.</li>
+ </ul>
+ <p>Els albarans i els comprovants de targeta no hi entren, perquè no són factures.</p>
 </section>
 
 <footer>Les captures d'aquest manual estan fetes amb dades inventades. <a href="./">Obre l'aplicació</a></footer>

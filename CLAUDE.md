@@ -36,12 +36,29 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
 - `localStorage`: `dg_cur` (grup triat), `dg_gem` (clau de Gemini), `dg_ord` (ordre de la llista de despeses), `dg_tpl` (plantilles d'Excel, `[{id,nom,info}]`; el fitxer és a `blobs`), `dg_nom` (nom per a la plantilla), `dg_cards`
   (targetes conegudes, `[{n:'1234',t:'empresa'|'personal'}]`; `dg_card` és
   l'antiga targeta única d'empresa i encara es llegeix si no hi ha llista).
-- Una despesa: `id, grup, proveidor, nif_proveidor, tipus, numero, albara,
+- Un grup: `id, nom, creat, tancat, cats[]` (`cats` són les seves categories;
+  buit vol dir les de `CATS`, i `gCats()` és qui ho resol).
+- Una despesa: `id, grup, proveidor, nif_proveidor, tipus, numero, albara, factura,
   data, hora, categoria, concepte, moneda, pagat, targeta, en_efectiu, retornar, linies[], iva[],
   base, quota, total, notes, imgs[], pdfs[], creat, actualitzat`. `norm()` és
   l'únic lloc on es defineix la forma.
 - El total i l'IVA impresos manen; les línies són el detall i poden no
   quadrar-hi (`calc()` ho avisa, no ho corregeix).
+
+## Negoci
+
+- Albarans: `factOf(albarà)` diu de quina factura és (camp `factura` amb l'id,
+  `'-'` per «de cap», o buit i llavors es mira si una factura del mateix
+  establiment porta el seu número a `albara`). `counts(d)` és fals per als
+  albarans ja facturats: `totals()` i `monthDocs()` no els sumen, i per tant
+  tampoc el Resum, les fitxes ni les exportacions. `linesOf()` dona a una
+  factura sense línies les dels seus albarans.
+- `dedu(d)` diu si l'IVA es podria deduir (factura o subministrament amb número,
+  data i NIF vàlid) i què hi falta. És una pista, no cap regla fiscal completa.
+- `estCard()` i `byYear()`: fitxa d'establiment any per any i avís del model 347
+  (`L347`, 3.005,06 € amb IVA, només en euros).
+- Secció `paquet per a la gestoria`: zip amb el llibre de factures rebudes (CSV)
+  i la carpeta `documents/`. Sense albarans ni comprovants de targeta.
 
 ## Lectura
 
@@ -94,6 +111,8 @@ amb una clau real i la instal·lació en un telèfon no s'han provat**.
 ## Pendent
 
 - La lectura amb una clau real i l'ús en un telèfon no s'han comprovat des d'aquí.
+- La secció «Si el grup és un negoci» del manual no té captures, i les de Grups
+  i del Resum són d'abans dels botons «Categories» i «Per a la gestoria».
 - Hi ha una altra versió de l'app com a artifact dins de Claude («Despeses
   agrupades»), amb les dades al núvol de Claude. Va per darrere d'aquesta: no
   té l'agrupació automàtica.
