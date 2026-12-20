@@ -946,7 +946,7 @@ function dedu(d){const t=docTotal(d),iva=t-docBase(d);if(Math.abs(iva)<0.005)ret
   if(!d.numero.trim())why.push('falta el número');if(!d.data)why.push('falta la data');
   return{ok:!why.length,iva,why}}
 const docCard=(d,extra)=>`<div class="card doc" data-open="${esc(d.id)}"><h3>${esc(d.proveidor)}</h3><span class="t num">${esc(money(docTotal(d),d.moneda))}</span>${typeof extra==='string'&&extra?`<span class="mute" style="grid-column:1/-1;order:9">${esc(extra)}</span>`:''}
- <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc((payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':'')+(retOf(d)?' · a retornar':'')+(counts(d)?'':' · ja facturat, no suma'))}${calc(d).m.length?' ⚠':''}</span></div>`;
+ <span class="mute">${esc(fDate(d.data))}${d.categoria?' · '+esc(d.categoria):''}${d.concepte?' · '+esc(d.concepte):d.numero?' · '+esc(d.tipus)+' '+esc(d.numero):''}</span><span class="mute num">${esc([(payShort[d.pagat]||'')+(cashOf(d)?' + efectiu':''),retOf(d)?'a retornar':'',counts(d)?'':'ja facturat, no suma'].filter(Boolean).join(' · '))}${calc(d).m.length?' ⚠':''}</span></div>`;
 document.body.addEventListener('click',e=>{const c=e.target.closest('[data-open]');if(c)open(c.dataset.open)});
 const months=()=>[...new Set(gdocs().map(d=>(d.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
 function fillM(sel,allLabel){const v=sel.value,ms=months();sel.innerHTML=`<option value="">${allLabel}</option>`+ms.map(m=>`<option value="${m}">${esc(mLabel(m))}</option>`).join('');sel.value=ms.includes(v)?v:''}
