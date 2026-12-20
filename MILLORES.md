@@ -47,6 +47,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 34 | La casella de la clau de Gemini ja no és de tipus contrasenya (es continua veient amb punts): el navegador la prenia per un inici de sessió i oferia desar la contrasenya cada vegada que s'omplia una altra casella | Fet (falta confirmar-ho a Chrome amb el gestor de contrasenyes actiu) | Comprovar | pendent |
 | 35 | Casella «A retornar» a cada despesa (`retornar`): mentre no es toca segueix la forma de pagament (targeta personal o efectiu, i en un pagament a mitges només la part en efectiu); marcada o desmarcada a mà, mana. El resum dona l'import a retornar i el no retornable, es pot filtrar per això, surt a la llista i a l'exportació CSV | Fet | Comprovar | pendent |
 | 36 | Passar la clau de Gemini a un altre equip amb un enllaç: «Passa la clau a un altre equip» el comparteix o el copia, i en obrir-lo la clau queda desada allà i desapareix de l'adreça. No és automàtic: s'ha d'obrir un cop a cada equip | Fet (compartir des d'un telèfon, sense provar) | Comprovar | pendent |
+| 37 | Manual per a l'usuari (`manual.html`) amb captures de cada pantalla fetes amb dades inventades, enllaçat des del peu de la pantalla Grups | Fet | Comprovar (Field Service Log ja té manual) | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 

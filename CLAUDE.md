@@ -23,6 +23,9 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
 - `lib/pdfjs-3.11.174/`: pdf.js. El segon script (`pdf.worker.min.js`) es
   carrega a la mateixa pàgina perquè no calgui un Worker.
 - `manifest.webmanifest`, `icon-*.png`: instal·lació.
+- `manual.html` i `manual/`: manual per a l'usuari, enllaçat des de Grups. Les
+  captures són del grup inventat «Fira de Lleida» a 375 px; si canvia una
+  pantalla, s'han de tornar a fer i repassar el text.
 
 ## Dades (tot a l'aparell)
 

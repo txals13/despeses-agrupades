@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual · Despeses agrupades</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Manual de Despeses agrupades. Les captures de manual/ estan fetes amb dades inventades (grup «Fira de Lleida»):
+   si canvia una pantalla, s'han de tornar a fer. */
+:root{--bg:#f3f7f8;--card:#fff;--ink:#0d2530;--mute:#557079;--line:#d6e2e6;--pool:#0b5c78;--pool2:#0a7ea4;--sun:#ffd23f}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1a21;--card:#12262f;--ink:#eaf3f6;--mute:#9db4bc;--line:#25404b;--pool2:#4fb6d6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Barlow,system-ui,sans-serif}
+header{background:var(--pool);color:#fff;padding:28px 20px 34px;border-radius:0 0 26px 26px}
+header div,main{max-width:860px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;line-height:1.15;margin:0}
+h1{font-size:40px}
+header p{margin:8px 0 0;max-width:60ch;opacity:.92}
+header a{color:#fff}
+main{padding:8px 20px 60px}
+nav{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:20px 0}
+nav ol{margin:6px 0 0;padding-left:22px;columns:2;column-gap:28px}
+@media(max-width:560px){nav ol{columns:1}}
+a{color:var(--pool2)}
+section{margin-top:44px}
+h2{font-size:30px;padding-bottom:6px;border-bottom:3px solid var(--sun);display:inline-block;margin-bottom:6px}
+h3{font-size:22px;margin-top:26px}
+p,li{max-width:68ch}
+.pas{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:26px;align-items:start;margin-top:18px}
+.pas>div>:first-child{margin-top:0}
+@media(max-width:680px){.pas{grid-template-columns:1fr}.pas figure{justify-self:center}}
+figure{margin:0;width:250px;max-width:100%}
+figure img{display:block;width:100%;height:auto;border-radius:22px;border:6px solid #0d2530;background:#fff}
+figcaption{font-size:14px;color:var(--mute);text-align:center;margin-top:6px}
+.nota{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--sun);border-radius:12px;padding:12px 16px;margin:16px 0;max-width:68ch}
+b.bt{font-weight:600;white-space:nowrap}
+footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<header><div>
+ <h1>Manual de Despeses agrupades</h1>
+ <p>Com fotografiar tiquets i factures, revisar el que l'app n'ha llegit i treure'n els totals per grup, establiment, producte i forma de pagament.</p>
+ <p><a href="./">← Obre l'aplicació</a></p>
+</div></header>
+<main>
+
+<nav aria-label="Índex"><strong>Índex</strong>
+ <ol>
+  <li><a href="#que">Què és i com s'instal·la</a></li>
+  <li><a href="#primers">Abans de començar</a></li>
+  <li><a href="#afegir">Afegir una despesa</a></li>
+  <li><a href="#revisar">Revisar i desar</a></li>
+  <li><a href="#despeses">La llista de despeses</a></li>
+  <li><a href="#resum">El resum</a></li>
+  <li><a href="#productes">Productes i preus</a></li>
+  <li><a href="#grups">Grups</a></li>
+  <li><a href="#copia">Còpia de seguretat i altres equips</a></li>
+  <li><a href="#dades">On són les dades</a></li>
+ </ol>
+</nav>
+
+<section id="que">
+ <h2>1. Què és i com s'instal·la</h2>
+ <p>Despeses agrupades guarda tiquets, factures i rebuts per <strong>grups</strong>: un viatge, un projecte, una fira, un mes. Fas la foto, l'app llegeix l'establiment, la data, els imports i els productes, tu ho repasses i ho deses. Després el resum et dona els totals.</p>
+ <p>S'obre amb el navegador a <a href="https://txals13.github.io/despeses-agrupades/">txals13.github.io/despeses-agrupades</a> i es pot instal·lar com una aplicació més:</p>
+ <ul>
+  <li><strong>Android (Chrome):</strong> menú ⋮ → «Afegeix a la pantalla d'inici» o «Instal·la l'aplicació».</li>
+  <li><strong>iPhone (Safari):</strong> botó de compartir → «Afegeix a la pantalla d'inici».</li>
+  <li><strong>Ordinador (Chrome o Edge):</strong> la icona d'instal·lar que surt a la barra de l'adreça.</li>
+ </ul>
+ <p>A baix de tot hi ha sempre les quatre pantalles: <b class="bt">Afegeix</b>, <b class="bt">Despeses</b>, <b class="bt">Resum</b> i <b class="bt">Grups</b>. A dalt, el desplegable diu en quin grup estàs treballant.</p>
+</section>
+
+<section id="primers">
+ <h2>2. Abans de començar</h2>
+ <p>Tot això es fa un sol cop, a la pantalla <b class="bt">Grups</b>.</p>
+ <div class="pas">
+  <div>
+   <h3>Crea un grup</h3>
+   <p>Escriu-ne el nom a «Nou grup» i toca <b class="bt">Crea</b>. Les despeses que afegeixis aniran al grup triat a dalt.</p>
+   <h3>Posa la clau de Gemini</h3>
+   <p>Perquè l'app llegeixi sola els documents cal una clau de Gemini, que és gratuïta. Es demana a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> amb un compte de Google, i s'enganxa a la casella «Clau de Gemini». Quan hi diu «Desada», ja està.</p>
+   <p>Sense clau l'app funciona igual, però les despeses s'han d'escriure a mà.</p>
+   <div class="nota">Les fotos s'envien a Google per llegir-les. Amb una clau gratuïta, Google pot fer servir el que rep per millorar els seus productes.</div>
+  </div>
+  <figure><img src="manual/11-grups.jpg" alt="Pantalla Grups: nou grup, el grup Fira de Lleida i la casella de la clau de Gemini" loading="lazy" width="375" height="812"><figcaption>Grups: nou grup i clau de Gemini</figcaption></figure>
+ </div>
+ <div class="pas">
+  <div>
+   <h3>Apunta les targetes</h3>
+   <p>A «Targetes», escriu les 4 últimes xifres de cada targeta i digues si és <strong>d'empresa</strong> o <strong>personal</strong>. Quan un tiquet porti aquestes xifres, l'app triarà sola de quina mena és el pagament, i el resum donarà l'import de cada targeta per separat.</p>
+   <p>Una targeta que no sigui a la llista compta com a personal.</p>
+  </div>
+  <figure><img src="manual/13-targetes.jpg" alt="Targeta Targetes amb una targeta d'empresa i una de personal" loading="lazy" width="375" height="812"><figcaption>Grups: targetes conegudes</figcaption></figure>
+ </div>
+</section>
+
+<section id="afegir">
+ <h2>3. Afegir una despesa</h2>
+ <div class="pas">
+  <div>
+   <p>A la pantalla <b class="bt">Afegeix</b>:</p>
+   <ol>
+    <li><b class="bt">Fes foto</b> obre la càmera. <b class="bt">Imatge o PDF</b> deixa triar fitxers de la galeria o del telèfon; en pots triar molts de cop.</li>
+    <li>Toca <b class="bt">Llegeix el document</b>.</li>
+    <li>Quan la lectura acaba, s'obre la pantalla per revisar-la.</li>
+   </ol>
+   <p><b class="bt">Entrar una despesa a mà</b> obre la mateixa pantalla, buida.</p>
+   <h3>L'app agrupa sola</h3>
+   <p>Si fotografies diverses pàgines, les que porten el mateix número de factura queden en una sola despesa, i el rebut s'uneix amb el seu comprovant de targeta. Si alguna cosa ha quedat agrupada i no ho havia d'estar, el botó <b class="bt">Separa</b> de la llista d'espera ho desfà.</p>
+   <h3>Documents repetits</h3>
+   <p>Si puges dos cops el mateix fitxer, o una factura amb el mateix número i establiment que una que ja tens, l'app t'avisa en lloc de desar-la dues vegades.</p>
+   <h3>Sense cobertura o sense clau</h3>
+   <p>El document queda a la llista d'espera i es torna a provar sol. Si la lectura falla, la llista diu per què. Amb <b class="bt">A mà</b> el pots obrir i escriure'l tu.</p>
+  </div>
+  <figure><img src="manual/01-afegeix.jpg" alt="Pantalla Afegeix amb els botons Fes foto, Imatge o PDF i Llegeix el document" loading="lazy" width="375" height="812"><figcaption>Afegeix una despesa</figcaption></figure>
+ </div>
+</section>
+
+<section id="revisar">
+ <h2>4. Revisar i desar</h2>
+ <div class="pas">
+  <div>
+   <p>La pantalla «Revisa i desa» ensenya el que s'ha llegit. Repassa-ho i corregeix el que calgui: establiment, categoria, grup, data, concepte i imports.</p>
+   <p><strong>El total i l'IVA impresos al document són els que manen.</strong> Sota els camps, l'app diu si els imports quadren; si no quadren, avisa, però no canvia res pel seu compte.</p>
+   <p><b class="bt">Desa</b> guarda la despesa. <b class="bt">Descarta</b> la llença.</p>
+  </div>
+  <figure><img src="manual/02-revisa.jpg" alt="Pantalla Revisa i desa amb l'establiment, la categoria, la data i els imports" loading="lazy" width="375" height="812"><figcaption>Revisa i desa</figcaption></figure>
+ </div>
+ <div class="pas">
+  <div>
+   <h3>Com s'ha pagat</h3>
+   <ul>
+    <li><strong>Pagat amb:</strong> targeta d'empresa, targeta personal o efectiu.</li>
+    <li><strong>Targeta acabada en:</strong> les 4 últimes xifres, si el tiquet les porta.</li>
+    <li><strong>D'això, en efectiu:</strong> només per als pagaments a mitges. Si una factura de 100 € es va pagar amb 60 € de targeta i 40 € en efectiu, s'hi escriu 40.</li>
+    <li><strong>A retornar:</strong> marca el que s'ha de tornar a qui ho ha pagat de la seva butxaca. Mentre no la toques, l'app la posa sola: és a retornar el que s'ha pagat amb targeta personal o en efectiu. Si la marques o la desmarques tu, mana el que hi has posat.</li>
+   </ul>
+  </div>
+  <figure><img src="manual/03-pagament.jpg" alt="Camps de pagament: Pagat amb, Targeta acabada en, D'això en efectiu i la casella A retornar" loading="lazy" width="375" height="812"><figcaption>Forma de pagament i «A retornar»</figcaption></figure>
+ </div>
+ <div class="pas">
+  <div>
+   <h3>Detall de línies</h3>
+   <p>Si el document detalla productes, cada un és una línia: descripció, quantitat, preu sense IVA, tipus d'IVA i categoria del producte. Són les línies les que permeten després veure quant has comprat de cada cosa i a quin preu.</p>
+   <p>Es poden corregir, afegir o treure amb la ✕. Si només t'interessa el total, les línies no calen.</p>
+  </div>
+  <figure><img src="manual/04-linies.jpg" alt="Detall de línies d'un tiquet: menú del dia i cafè amb llet" loading="lazy" width="375" height="812"><figcaption>Les línies d'un tiquet</figcaption></figure>
+ </div>
+ <div class="pas">
+  <div>
+   <h3>Mirar la foto</h3>
+   <p>Toca la miniatura de dalt i la foto s'obre gran. Es pot ampliar amb els botons <b class="bt">+</b> i <b class="bt">−</b>, pessigant amb dos dits o amb dos tocs seguits, i moure-la arrossegant.</p>
+   <p>L'app intenta desar les fotos dretes. Si una ha quedat girada, el botó de la fletxa rodona la gira un quart de volta i la deixa així.</p>
+  </div>
+  <figure><img src="manual/05-foto.jpg" alt="Foto d'un tiquet ampliada, amb els botons de zoom, girar i tancar" loading="lazy" width="375" height="812"><figcaption>La foto, ampliada</figcaption></figure>
+ </div>
+</section>
+
+<section id="despeses">
+ <h2>5. La llista de despeses</h2>
+ <div class="pas">
+  <div>
+   <p>La pantalla <b class="bt">Despeses</b> ensenya les del grup triat.</p>
+   <ul>
+    <li><strong>Cerca</strong> per establiment, concepte o número.</li>
+    <li><strong>Mes:</strong> tots o un de sol.</li>
+    <li><strong>Ordre:</strong> per data, per total, per establiment, per categoria, per número o per l'ordre en què les vas afegir. L'app recorda el que has triat.</li>
+   </ul>
+   <p>Cada targeta diu l'establiment, el total, la data, la categoria i com s'ha pagat, i «a retornar» si toca. Un ⚠ vol dir que els imports no quadren.</p>
+   <p>Tocant una despesa s'obre per veure-la o canviar-la. <b class="bt">← Torna</b> et retorna on eres; si has canviat alguna cosa sense desar, t'ho pregunta abans.</p>
+  </div>
+  <figure><img src="manual/06-despeses.jpg" alt="Llista de despeses del grup amb cerca, mes i ordre" loading="lazy" width="375" height="812"><figcaption>Despeses</figcaption></figure>
+ </div>
+</section>
+
+<section id="resum">
+ <h2>6. El resum</h2>
+ <div class="pas">
+  <div>
+   <p>La pantalla <b class="bt">Resum</b> suma les despeses del grup.</p>
+   <h3>Període i filtres</h3>
+   <ul>
+    <li><strong>Període:</strong> tot el grup, un any, un trimestre, un mes o «Entre dues dates…».</li>
+    <li><strong>Filtres:</strong> per establiment, per categoria, per forma de pagament i per si és a retornar o no. Es poden combinar.</li>
+   </ul>
+   <p>Tot el que hi ha a sota (totals, taules i productes) segueix el període i els filtres triats.</p>
+   <h3>Exportar</h3>
+   <p><b class="bt">Exporta CSV</b> baixa un fitxer que s'obre amb Excel o amb Fulls de càlcul, amb les despeses que es veuen en aquell moment.</p>
+  </div>
+  <figure><img src="manual/07-resum.jpg" alt="Resum: període, filtres, total amb IVA, base, IVA i nombre de despeses" loading="lazy" width="375" height="812"><figcaption>Resum: període, filtres i totals</figcaption></figure>
+ </div>
+ <div class="pas">
+  <div>
+   <h3>Les taules</h3>
+   <p>El resum desglossa l'import per categoria, per forma de pagament (amb cada targeta per separat), per «A retornar» i «No retornable», i per establiment.</p>
+   <ul>
+    <li><strong>Tocar un nom subratllat</strong> obre la seva fitxa: les despeses que hi ha al darrere. Des d'allà es pot obrir cada despesa i tornar.</li>
+    <li><strong>Tocar una capçalera</strong> ordena la taula per aquella columna; tornant-la a tocar, a l'inrevés.</li>
+   </ul>
+   <p>Els establiments s'uneixen encara que no s'hagin escrit exactament igual a tots els tiquets.</p>
+   <div class="nota">Una despesa pagada a mitges surt sencera tant si filtres per efectiu com per targeta. A les files «Efectiu» i «A retornar», en canvi, només hi compta la part que toca.</div>
+  </div>
+  <figure><img src="manual/08-resum-pagament.jpg" alt="Resum per forma de pagament, a retornar o no, i per establiment" loading="lazy" width="375" height="812"><figcaption>Per forma de pagament i per establiment</figcaption></figure>
+ </div>
+</section>
+
+<section id="productes">
+ <h2>7. Productes i preus</h2>
+ <div class="pas">
+  <div>
+   <p>Més avall, el resum llista els <strong>productes</strong> que surten a les línies: quant se n'ha comprat i quant ha costat sense IVA. Es poden cercar pel nom i filtrar per categoria de producte.</p>
+   <p>«Preus de productes» ensenya l'últim preu de cada producte a cada establiment i quant ha canviat.</p>
+   <p>Només hi surten les despeses que tenen línies.</p>
+  </div>
+  <figure><img src="manual/09-productes.jpg" alt="Llista de productes amb quantitat comprada i total sense IVA" loading="lazy" width="375" height="812"><figcaption>Productes</figcaption></figure>
+ </div>
+ <div class="pas">
+  <div>
+   <h3>La fitxa d'un producte</h3>
+   <p>Tocant un producte s'obre la seva fitxa: total, quantitat, preu mitjà, últim preu, mínim i màxim, i totes les compres.</p>
+   <p><strong>Mes a mes</strong> ensenya el preu mitjà de cada mes en un gràfic i en una taula, i marca el mes més barat i el més car. Serveix per veure en quina època surt més a compte comprar-lo. Surt quan hi ha compres de dos mesos o més.</p>
+  </div>
+  <figure><img src="manual/10-mes-a-mes.jpg" alt="Fitxa del producte Cafè amb llet amb el gràfic Mes a mes, que marca l'abril com el més barat" loading="lazy" width="375" height="812"><figcaption>Fitxa d'un producte: mes a mes</figcaption></figure>
+ </div>
+</section>
+
+<section id="grups">
+ <h2>8. Grups</h2>
+ <p>A la pantalla <b class="bt">Grups</b>, cada grup diu quantes despeses té, de quines dates i quant sumen.</p>
+ <ul>
+  <li><b class="bt">Obre</b> el tria per treballar-hi (també es pot fer amb el desplegable de dalt).</li>
+  <li><b class="bt">Canvia el nom</b> el reanomena.</li>
+  <li><b class="bt">Tanca</b> el dona per acabat: queda al final de la llista i es pot reobrir.</li>
+  <li><b class="bt">Esborra</b> elimina el grup amb totes les seves despeses i fotos. No es pot desfer.</li>
+ </ul>
+ <p>A baix de tot, <b class="bt">Esborra-ho tot</b> buida l'aparell: grups, despeses, fotos, PDF i llista d'espera. La clau de Gemini i les targetes es queden. Abans, exporta una còpia.</p>
+</section>
+
+<section id="copia">
+ <h2>9. Còpia de seguretat i altres equips</h2>
+ <div class="pas">
+  <div>
+   <h3>Exportar i importar</h3>
+   <p><b class="bt">Exporta una còpia (.json)</b> baixa un fitxer amb tots els grups, les despeses, les fotos i els PDF. Fes-ho de tant en tant i guarda'l fora del telèfon.</p>
+   <p>Per recuperar-la, o per passar les dades a un altre equip, toca <b class="bt">Tria el fitxer</b> i tria el .json. Les despeses van al grup que tenien; si ja hi ha un grup amb el mateix nom, s'hi afegeixen. Tornar a triar el mateix fitxer no duplica res.</p>
+   <h3>Passar la clau a un altre equip</h3>
+   <p>La clau de Gemini es desa a cada aparell. Per no haver-la d'escriure a tots, toca <b class="bt">Passa la clau a un altre equip</b>: al telèfon s'obre el menú de compartir, i a l'ordinador l'enllaç es copia. En obrir l'enllaç a l'altre equip, la clau hi queda desada.</p>
+   <div class="nota">Qui tingui l'enllaç té la clau: envia'l només a tu mateix o a gent de confiança.</div>
+  </div>
+  <figure><img src="manual/12-copia.jpg" alt="Targeta Còpia de seguretat amb els botons Exporta una còpia i Tria el fitxer" loading="lazy" width="375" height="812"><figcaption>Grups: còpia de seguretat</figcaption></figure>
+ </div>
+</section>
+
+<section id="dades">
+ <h2>10. On són les dades</h2>
+ <ul>
+  <li><strong>Tot es desa a l'aparell</strong>, dins del navegador. No hi ha cap compte ni cap servidor de l'app.</li>
+  <li>Per això <strong>cada equip té les seves despeses</strong>: no se sincronitzen soles. Es passen amb la còpia de seguretat.</li>
+  <li>Si esborres les dades del navegador, desinstal·les l'app o canvies de telèfon, <strong>es perden</strong>. La còpia de seguretat és l'única manera de conservar-les.</li>
+  <li>L'únic que surt de l'aparell són les fotos i els PDF que s'envien a Google perquè Gemini els llegeixi.</li>
+  <li>Un cop oberta, l'app funciona sense cobertura: pots fer fotos i entrar despeses a mà, i la lectura es fa quan torna la connexió.</li>
+ </ul>
+</section>
+
+<footer>Les captures d'aquest manual estan fetes amb dades inventades. <a href="./">Obre l'aplicació</a></footer>
+</main>
+</body>
+</html>
