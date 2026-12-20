@@ -250,6 +250,8 @@ const r2=n=>Math.round(n*100)/100;
 const money=(n,c)=>{try{return(+n||0).toLocaleString('ca-ES',{style:'currency',currency:c||'EUR'})}catch(e){return fx(n)+' '+c}};
 const fx=(n,d=2)=>(+n||0).toLocaleString('ca-ES',{maximumFractionDigits:d});
 const CATS=['Àpat','Hotel','Combustible','Taxi / VTC','Transport públic','Peatge','Aparcament','Vol','Tren','Lloguer de cotxe','Compres','Material','Subministraments','Serveis','Altres'];
+/* categories que es proposen a un grup que és un negoci; cada grup pot tenir les seves (grup.cats) i, si no, té CATS */
+const CATSNEG=['Gènere','Material','Subministraments','Lloguer','Manteniment i reparacions','Serveis professionals','Assegurances','Impostos i taxes','Transport i vehicles','Publicitat','Àpat','Altres'];
 const TIPUS=['tiquet','factura','albarà','rebut','comprovant de targeta','subministrament','altre'];
 const PAY={empresa:'Targeta d\'empresa',personal:'Targeta personal',efectiu:'Efectiu',banc:'Transferència o rebut bancari'};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -263,12 +265,14 @@ const cards=()=>{try{const l=JSON.parse(LS.get('dg_cards')||'null');if(Array.isA
 /* sample: undefined = encara carregant, null = no disponible */
 let db=null,sample={},assets=null,dl=null,docs=[],pages=[],draft=null,back='escanejar';
 /* grups: cada despesa és d'un grup; les que no en tenen venen de l'app anterior (Compres del bar) */
-let grups=[],cur=LS.get('dg_cur')||'',gLoaded=false,gEdit='';
+let grups=[],cur=LS.get('dg_cur')||'',gLoaded=false,gEdit='',gCat='';
 /* cua: documents que esperen lectura o revisió */
 let idb=null,queue=[],working=false,openId=null,lotSt=false,retryT=null,syncTxt='Connectant…',stOff=false;
 const online=()=>navigator.onLine!==false;
 const hot=null;
 const gName=id=>grups.find(g=>g.id===id)?.nom||'';
+const gCats=id=>{const c=grups.find(g=>g.id===id)?.cats;return c?.length?c:CATS};
+const catList=v=>[...new Set((Array.isArray(v)?v:String(v??'').split(/[\n,;]+/)).map(s=>String(s).trim().slice(0,40)).filter(Boolean))].slice(0,40);
 const gdocs=()=>docs.filter(d=>d.grup===cur);
 const legacy=()=>docs.filter(d=>!d.grup);
 const isPdf=b=>b.type==='application/pdf'||/\.pdf$/i.test(b.name||'');
@@ -323,7 +327,7 @@ async function joinGroups(){if(joining||!db)return;joining=true;
 async function newGroup(nom){nom=String(nom||'').trim();if(!nom){toast('Escriu un nom per al grup');return null}
   if(!db){toast('Sense connexió a la base de dades');return null}
   const ex=grups.find(g=>gKey(g.nom)===gKey(nom));if(ex){setCur(ex.id);return ex}
-  const g={id:rid('g'),nom,creat:new Date().toISOString(),tancat:false};
+  const g={id:rid('g'),nom,creat:new Date().toISOString(),tancat:false,cats:[]};
   try{await db.doc('grups/'+g.id).set(g)}catch(e){toast('No s\'ha pogut crear el grup');return null}
   if(!grups.some(x=>x.id===g.id))grups.push(g);setCur(g.id);return g}
 /* importa les despeses de l'app anterior a un grup: només hi afegeix camps, no en treu cap */
@@ -348,7 +352,7 @@ async function importFile(file){
      amb el seu id. El que no porti grup va al grup del nom escrit */
   const fg=(Array.isArray(o.grups)?o.grups:[]).filter(x=>x&&x.id&&x.nom),gmap={};
   try{for(const x of fg){const same=grups.find(y=>y.id===x.id)||grups.find(y=>gKey(y.nom)===gKey(x.nom));if(same){gmap[x.id]=same.id;continue}
-    const n={id:String(x.id),nom:String(x.nom).trim(),creat:x.creat||new Date().toISOString(),tancat:!!x.tancat};await db.doc('grups/'+n.id).set(n);if(!grups.some(y=>y.id===n.id))grups.push(n);gmap[x.id]=n.id}}
+    const n={id:String(x.id),nom:String(x.nom).trim(),creat:x.creat||new Date().toISOString(),tancat:!!x.tancat,cats:catList(x.cats||[])};await db.doc('grups/'+n.id).set(n);if(!grups.some(y=>y.id===n.id))grups.push(n);gmap[x.id]=n.id}}
   catch(e){return stop(0,'no s\'han pogut crear els grups')}
   const pics=(a,p)=>(Array.isArray(a)?a:[]).filter(s=>typeof s==='string'&&s.startsWith(p));
   for(const[i,raw]of list.entries()){
@@ -399,9 +403,17 @@ function rGrups(){$('#legacyG').innerHTML=legacyCard();
     return`<div class="card grp${g.id===cur?' cur':''}${g.tancat?' off':''}">${gEdit===g.id?`<input id="gRen" value="${esc(g.nom)}" aria-label="Nom del grup" maxlength="60"><button class="pri" data-gs="${id}">Desa</button>`
      :`<h3>${esc(g.nom)}${g.tancat?' <span class="pill wait">Tancat</span>':''}</h3><span class="num" style="font:700 22px 'Barlow Condensed'">${esc(totTxt(totals(ds)))}</span>`}
     <span class="mute" style="grid-column:1/-1">${ds.length} ${ds.length===1?'despesa':'despeses'}${dts.length?' · '+esc(fDate(dts[0]))+(dts.at(-1)!==dts[0]?' – '+esc(fDate(dts.at(-1))):''):''}${g.id===cur?' · grup triat':''}</span>
-    <div class="acts"><button class="pri" data-go="${id}">Obre</button><button class="ghost" data-gr="${id}">Canvia el nom</button><button class="ghost" data-gt="${id}">${g.tancat?'Reobre':'Tanca'}</button><button class="ghost" data-gx="${id}" style="color:var(--bad)">Esborra</button></div></div>`}).join('')
+    <div class="acts"><button class="pri" data-go="${id}">Obre</button><button class="ghost" data-gr="${id}">Canvia el nom</button><button class="ghost" data-gc="${id}">Categories</button><button class="ghost" data-gt="${id}">${g.tancat?'Reobre':'Tanca'}</button><button class="ghost" data-gx="${id}" style="color:var(--bad)">Esborra</button></div>
+    ${gCat===g.id?`<div style="grid-column:1/-1;margin-top:8px"><label for="gCatT">Categories d'aquest grup, una per línia</label><textarea id="gCatT" rows="8" style="width:100%" autocapitalize="sentences">${esc(gCats(g.id).join('\n'))}</textarea>
+     <p class="mute" style="margin:4px 0 8px;font-size:13px">Són les que l'app proposa en llegir un document d'aquest grup i en escriure la categoria. Les despeses ja guardades no canvien.</p>
+     <div class="acts"><button class="pri" data-gcs="${id}">Desa</button><button class="ghost" data-gcp="neg">Posa les d'un negoci</button><button class="ghost" data-gcp="via">Posa les de viatge</button></div></div>`:''}</div>`}).join('')
    :(gLoaded?'<div class="empty">Encara no hi ha cap grup.</div>':'')}
-$('#glist').onclick=async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,id=d.go||d.gr||d.gt||d.gx||d.gs,g=grups.find(x=>x.id===id);if(!g)return;
+$('#glist').onclick=async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.gcp){$('#gCatT').value=(d.gcp==='neg'?CATSNEG:CATS).join('\n');return}
+  const id=d.go||d.gr||d.gt||d.gx||d.gs||d.gc||d.gcs,g=grups.find(x=>x.id===id);if(!g)return;
+  if(d.gc){gCat=gCat===id?'':id;rGrups();$('#gCatT')?.focus();return}
+  if(d.gcs){let c=catList($('#gCatT').value);if(c.join('|')===CATS.join('|'))c=[];g.cats=c;gCat='';rGrups();toast(c.length?`«${g.nom}» té ${c.length} categories pròpies`:`«${g.nom}» torna a tenir les categories de viatge`);
+    db?.doc('grups/'+id).update({cats:c}).catch(()=>toast('No s\'ha pogut desar'));return}
   if(d.go){setCur(id);location.hash='documents'}
   else if(d.gr){gEdit=id;rGrups();$('#gRen')?.focus()}
   else if(d.gs){const nom=$('#gRen').value.trim();if(!nom)return;gEdit='';g.nom=nom;refresh();db?.doc('grups/'+id).update({nom}).catch(()=>toast('No s\'ha pogut desar'))}
@@ -509,7 +521,7 @@ async function expand(it){if(it.pages)return;const out=[];
   for(const b of it.blobs){if(isPdf(b))out.push(...await pdfPages(b));else out.push(b)}
   it.pages=out;it.urls=out.map(b=>URL.createObjectURL(b));qPut(it);rQueue()}
 
-const PROMPT=`Ets un extractor de dades de tiquets, rebuts, factures, albarans i comprovants de targeta. Reps imatges numerades (Imatge 1, Imatge 2…) que són pàgines d'UN O MÉS documents, potser barrejades.
+const prompt=cats=>`Ets un extractor de dades de tiquets, rebuts, factures, albarans i comprovants de targeta. Reps imatges numerades (Imatge 1, Imatge 2…) que són pàgines d'UN O MÉS documents, potser barrejades.
 Primer AGRUPA-LES per document:
 - Van juntes les pàgines amb el mateix número de factura, albarà o rebut, o que es continuen ("pàgina 2 de 3", una taula de línies que segueix, el peu amb els totals), del mateix establiment i data.
 - Un rebut i el comprovant de targeta del MATEIX pagament (mateix dia, mateix import) són UN sol document.
@@ -518,7 +530,7 @@ Primer AGRUPA-LES per document:
 - Cada imatge ha de sortir en exactament un document.
 Retorna NOMÉS un objecte JSON, sense text abans ni després: {"documents":[DOCUMENT,…]}, on cada DOCUMENT té aquest esquema:
 {"pagines":[number] (els números de les imatges d'aquest document, en ordre de lectura),"girs":[number] (un per cada imatge de "pagines", en el mateix ordre: els graus que cal girar aquella imatge en sentit horari perquè el text es llegeixi dret: 0 si ja està dreta, 90, 180 o 270),"proveidor":string,"nif_proveidor":string|null,"tipus":${TIPUS.map(t=>JSON.stringify(t)).join('|')},"numero":string|null,"data":"AAAA-MM-DD"|null,"hora":"HH:MM"|null,
-"categoria":${CATS.map(t=>JSON.stringify(t)).join('|')},"concepte":string,"moneda":string,"pagat":"targeta"|"efectiu"|"banc"|null,"targeta":string|null,"en_efectiu":number|null,
+"categoria":${cats.map(t=>JSON.stringify(t)).join('|')},"concepte":string,"moneda":string,"pagat":"targeta"|"efectiu"|"banc"|null,"targeta":string|null,"en_efectiu":number|null,
 "linies":[{"codi":string|null,"descripcio":string,"categoria":string,"quantitat":number,"unitat":"u"|"kg"|"l"|"m3","preu":number,"iva":number,"total":number}],"linies_amb_iva":boolean,
 "iva":[{"tipus":number,"base":number,"quota":number}],"base":number|null,"quota":number|null,"total":number|null,"notes":string}
 Regles:
@@ -640,7 +652,7 @@ async function readItem(it){
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),180000),one=it.blobs.some(isPdf)||!!it.solo,was=it.id;let list=null;
   try{
     await expand(it);
-    const out=await sample.json(PROMPT,{images:it.pages,one,signal:ac.signal});
+    const out=await sample.json(prompt(gCats(it.grup)),{images:it.pages,one,signal:ac.signal});
     list=(Array.isArray(out?.documents)?out.documents:[out]).filter(x=>x&&typeof x==='object');
     if(!list.length)throw{code:'api'};
     await upright(it,list);
@@ -767,7 +779,8 @@ function calc(d){
   return{base,amb,lb,la,m,dup,ok:d.total!=null&&(both||hasL)};
 }
 const opt=(arr,v)=>arr.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
-const allCats=()=>[...new Set([...CATS,...docs.map(d=>d.categoria),...docs.flatMap(d=>d.linies.map(l=>l.categoria))].filter(Boolean))];
+/* categories que es proposen en escriure: les del grup de la despesa i les que ja s'hi han fet servir */
+const allCats=g=>{const l=docs.filter(d=>d.grup===g);return[...new Set([...gCats(g),...l.map(d=>d.categoria),...l.flatMap(d=>d.linies.map(x=>x.categoria))].filter(Boolean))]};
 function lineHTML(l,i){return`<div class="ln" data-i="${i}"><div>
   <input data-k="descripcio" value="${esc(l.descripcio)}" placeholder="Descripció" aria-label="Descripció">
   <div class="f">
@@ -805,7 +818,7 @@ function rEdit(){
    <div><label>Albarà</label><input data-h="albara" value="${esc(d.albara)}"></div>
   </div>
   <datalist id="provs">${[...new Set(docs.map(x=>x.proveidor))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
-  <datalist id="cats">${allCats().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+  <datalist id="cats">${allCats(d.grup).map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
   <datalist id="mons">${[...new Set(['EUR','USD','GBP','MXN','CHF',...docs.map(x=>x.moneda)])].map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>
   <div id="chk"></div>
   <details class="card"${d.linies.length?' open':''}><summary>Detall de línies <span class="mute" id="nl"></span></summary>
@@ -1314,7 +1327,7 @@ idbOpen().then(async d=>{idb=d;const rows=await tx('readonly',s=>s.getAll())||[]
   rQueue();pump()});
 {let nD=null;const tick=()=>{if(nD!=null)syncTxt=nD+(nD===1?' despesa':' despeses');$('#sync').textContent=online()?syncTxt:'Sense cobertura';refresh();if(nD!=null&&gLoaded)joinGroups()},
   err=()=>{db=null;gLoaded=true;syncTxt='No es poden guardar dades';rNet();refresh();toast('Aquest navegador no deixa guardar dades (potser és una finestra privada).')};
- db.collection('grups').onSnapshot(s=>{grups=s.docs.map(x=>{const g=x.data();return{id:g.id,nom:String(g.nom||'Sense nom'),creat:g.creat||'',tancat:!!g.tancat}}).filter(g=>g.id);gLoaded=true;pickCur();tick()},err);
+ db.collection('grups').onSnapshot(s=>{grups=s.docs.map(x=>{const g=x.data();return{id:g.id,nom:String(g.nom||'Sense nom'),creat:g.creat||'',tancat:!!g.tancat,cats:catList(g.cats||[])}}).filter(g=>g.id);gLoaded=true;pickCur();tick()},err);
  db.collection('docs').onSnapshot(s=>{docs=s.docs.map(x=>norm(x.data()));nD=docs.length;tick()},err);}
 /* demana al navegador que no esborri les dades per fer lloc, i instal·la la part que funciona sense connexió */
 try{navigator.storage?.persist?.()}catch(e){}
