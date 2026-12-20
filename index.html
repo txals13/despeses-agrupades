@@ -72,6 +72,9 @@ header h1{font-size:24px}
 .q .pdf{display:grid;place-items:center;background:var(--bad);color:#fff;font:700 14px "Barlow Condensed",sans-serif}
 .q .act{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .q .act button{padding:0 12px}
+/* amb tres botons, o amb el botó llarg d'unir, els botons baixen a sota perquè el text no quedi escanyat */
+.q:has(.act button:nth-child(4)),.q:has(.act .pri[data-qj]){grid-template-columns:48px minmax(0,1fr)}
+.q:has(.act button:nth-child(4)) .act,.q:has(.act .pri[data-qj]) .act{grid-column:1/-1}
 .q .x{background:transparent;color:var(--bad);padding:0 10px;font-size:22px}
 .q .x.sure{font-size:14px}
 .pill{display:inline-block;font-size:13px;font-weight:600;padding:1px 10px;border-radius:99px;border:1.5px solid currentColor}
@@ -584,12 +587,18 @@ function mergeOut(a,b){const has=v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.leng
   r.linies=lb.length&&lb.every(l=>seen.has(key(l)))?la:[...la,...lb];
   r.iva=(Array.isArray(b.iva)?b.iva:[]).length>(Array.isArray(a.iva)?a.iva:[]).length?b.iva:a.iva||[];
   r.notes=[a.notes,b.notes].filter(Boolean).filter((x,i,l)=>l.indexOf(x)===i).join(' ');delete r.pagines;return r}
+/* Uneix l'entrada b dins de l'a: les pàgines de b van darrere. Guarda a `parts` el que era cada una, perquè «Separa» ho pugui desfer. */
+function joinQ(a,b){const part=x=>x.parts||[{nb:x.blobs.length,np:(x.pages||[]).length,out:x.out,name:x.name||''}];a.parts=[...part(a),...part(b)];
+  a.out=mergeOut(a.out,b.out);a.blobs=[...a.blobs,...b.blobs];a.pages=[...(a.pages||[]),...(b.pages||[])];a.urls=[...a.urls,...b.urls];a.name='';
+  queue=queue.filter(x=>x!==b);tx('readwrite',s=>s.delete(b.id));qPut(a)}
+/* «Uneix»: unir a mà dues entrades llegides que l'app no ha vist que eren el mateix document. Es toca «Uneix» a la
+   primera i després l'entrada amb què es vol unir. */
+let joinId=null;
+const canJoin=it=>it.state==='ready'&&!!it.out&&draft?._q!==it.id;
 function autoMerge(){let n=0;
   for(let again=true;again;){again=false;const rd=queue.filter(x=>x.state==='ready'&&x.out&&!x.solo&&x.id!==draft?._q);
     out:for(let i=0;i<rd.length;i++)for(let j=i+1;j<rd.length;j++){const a=rd[i],b=rd[j];if(a.grup!==b.grup||!sameDoc(a.out,b.out))continue;
-      const part=x=>x.parts||[{nb:x.blobs.length,np:(x.pages||[]).length,out:x.out,name:x.name||''}];a.parts=[...part(a),...part(b)];
-      a.out=mergeOut(a.out,b.out);a.blobs=[...a.blobs,...b.blobs];a.pages=[...(a.pages||[]),...(b.pages||[])];a.urls=[...a.urls,...b.urls];a.name='';
-      queue=queue.filter(x=>x!==b);tx('readwrite',s=>s.delete(b.id));qPut(a);n++;again=true;break out}}
+      joinQ(a,b);n++;again=true;break out}}
   return n}
 /* «Separa» desfà una agrupació. El que l'app havia unit torna a ser el que era abans d'unir-ho; el que havia agrupat la
    lectura es parteix en una entrada per pàgina, que es torna a llegir sola. El que se separa ja no es torna a unir sol. */
@@ -666,17 +675,23 @@ const fWhen=s=>{const d=new Date(s),h=d.toLocaleTimeString('ca-ES',{hour:'2-digi
   return d.toDateString()===new Date().toDateString()?h:d.toLocaleDateString('ca-ES',{day:'numeric',month:'short'})+' '+h};
 function rQueue(){
   const lab=it=>it.state==='wait'?(!gemKey()?'Falta la clau de Gemini':gemStop?(gemStop===DIA?'Límit diari de la clau':'Sense saldo a la clau'):!online()?'Esperant cobertura':it.tries?'Es tornarà a provar':'A la cua'):it.state==='reading'?'Llegint…':it.state==='ready'?'Per revisar':'No s\'ha pogut llegir';
+  const jn=queue.find(x=>x.id===joinId&&canJoin(x))||null,mate=(a,b)=>a!==b&&canJoin(b)&&a.grup===b.grup;if(!jn)joinId=null;
   $('#cua').innerHTML=queue.length?`<h3>En espera <span class="mute">· ${queue.length}</span></h3>`+
+   (jn?'<div class="warn" role="status">Toca «Uneix amb aquesta» a l\'entrada que vols unir amb la marcada. Les seves pàgines aniran darrere.</div>':'')+
    (idb||!queue.some(x=>x.state!=='ready')?'':'<div class="warn">Aquest navegador no pot guardar els documents en espera. No tanquis l\'app fins que s\'hagin llegit.</div>')+
    queue.map(it=>{const n=(it.pages||it.blobs).length,pdf=it.blobs.some(isPdf),o=it.out,dup=it.state==='ready'?dupOf(o):null,
      what=it.name||(pdf?'PDF':(n>1?n+' pàgines':'1 pàgina')),g=it.grup&&it.grup!==cur?' · '+gName(it.grup):'',
      info=it.state==='ready'&&o?.proveidor?o.proveidor+(n>1?' · '+n+' pàgines':'')+(o.total!=null?' · '+money(num(o.total),/^[A-Za-z]{3}$/.test(o.moneda||'')?o.moneda.toUpperCase():'EUR'):'')+g:it.state==='error'?it.err:what+' · '+fWhen(it.creat)+g+(it.state==='wait'&&it.tries&&it.why?' · '+it.why:'');
     return`<div class="card q">${it.urls[0]?`<img src="${it.urls[0]}" alt="">`:'<span class="pdf">PDF</span>'}<div><span class="pill ${dup?'error':it.state}${it.state==='reading'?' busy':''}">${dup?'Repetit':esc(lab(it))}</span><div class="mute">${esc(info)}${dup?'<br>Ja és guardat: '+esc(dupTxt(dup)):''}</div></div>
-    <div class="act">${it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>${canSplit(it)?`<button class="ghost" data-qs="${esc(it.id)}">Separa</button>`:''}`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
+    <div class="act">${jn&&it===jn?`<button class="ghost" data-qj="${esc(it.id)}">No uneixis</button>`:jn&&mate(jn,it)?`<button class="pri" data-qj="${esc(it.id)}">Uneix amb aquesta</button>`:it.state==='ready'?`<button class="pri" data-qo="${esc(it.id)}">Revisa</button>${canSplit(it)?`<button class="ghost" data-qs="${esc(it.id)}">Separa</button>`:''}${!jn&&canJoin(it)&&queue.some(x=>mate(it,x))?`<button class="ghost" data-qj="${esc(it.id)}">Uneix</button>`:''}`:it.state==='error'?`<button class="ghost" data-qr="${esc(it.id)}">Torna-hi</button>`:''}${it.state==='wait'||it.state==='error'?`<button class="ghost" data-qm="${esc(it.id)}">A mà</button>`:''}
     <button class="x${it.sure?' sure':''}" data-qx="${esc(it.id)}" aria-label="Esborra el document en espera">${it.sure?'Segur?':'×'}</button></div></div>`}).join(''):'';
 }
-$('#cua').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,it=queue.find(x=>x.id===(d.qo||d.qr||d.qx||d.qm||d.qs));if(!it)return;
-  if(d.qo)openQ(it.id);
+$('#cua').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,it=queue.find(x=>x.id===(d.qo||d.qr||d.qx||d.qm||d.qs||d.qj));if(!it)return;
+  if(d.qj){const a=queue.find(x=>x.id===joinId);
+    if(!a||!canJoin(a)){joinId=it.id;rQueue()}
+    else if(a===it||!canJoin(it)||a.grup!==it.grup){joinId=null;rQueue()}
+    else{joinId=null;joinQ(a,it);rQueue();toast(`Unides en una sola entrada de ${a.pages.length} pàgines. Revisa-la abans de desar.`)}}
+  else if(d.qo)openQ(it.id);
   else if(d.qs)separate(it);
   else if(d.qm)openManual(it);
   else if(d.qr){gemStop='';it.state='wait';it.tries=0;it.next=0;it.err='';rQueue();qPut(it);if(online())pump();else plan()}

@@ -59,6 +59,9 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   torna a ser el que era (ho guarda a `parts`), i el que havia agrupat la lectura
   es parteix en una entrada per pàgina i es torna a llegir. El que se separa
   queda marcat `solo` i no es torna a unir sol.
+- «Uneix» uneix a mà dues entrades llegides del mateix grup (`joinQ()`, la
+  mateixa unió que fa `autoMerge()`): manen les dades de la primera que es tria,
+  i el total, de la segona. «Separa» ho desfà.
 - Sense clau o sense cobertura el document espera a la cua; «A mà» l'obre per
   escriure'l.
 
@@ -75,8 +78,7 @@ amb una clau real i la instal·lació en un telèfon no s'han provat**.
 
 ## Pendent
 
-- Publicar a GitHub Pages (`txals13/despeses-agrupades`, branca `main`, arrel).
-- Unir a mà dues entrades de la llista (ara només es poden separar).
+- La lectura amb una clau real i l'ús en un telèfon no s'han comprovat des d'aquí.
 - Hi ha una altra versió de l'app com a artifact dins de Claude («Despeses
   agrupades»), amb les dades al núvol de Claude. Va per darrere d'aquesta: no
   té l'agrupació automàtica.
