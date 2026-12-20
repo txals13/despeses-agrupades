@@ -50,6 +50,7 @@ La columna «A Field Service Log» diu el que se'n sap pel manual
 | 37 | Manual per a l'usuari (`manual.html`) amb captures de cada pantalla fetes amb dades inventades, enllaçat des del peu de la pantalla Grups | Fet | Comprovar (Field Service Log ja té manual) | pendent |
 | 38 | Unir a mà dues entrades llegides de la llista d'espera: «Uneix» a la primera i «Uneix amb aquesta» a l'altra. Fa servir la mateixa unió que l'automàtica (`joinQ`), i «Separa» la desfà | Fet | Comprovar | pendent |
 | 39 | Exportar a plantilles d'Excel: a Grups es puja un `.xlsx` buit amb una fila per dia i una columna per tipus de despesa, i al Resum «Exporta a Excel» l'omple amb les despeses del període i els filtres. Els àpats es reparteixen per l'hora del tiquet. No es torna a generar el full: només es canvien les cel·les, i el format, el logotip i les fórmules queden com eren. Sense llibreries | Fet per a la «Hoja de gastos» de l'usuari; altres plantilles, sense provar. Obrir-lo amb l'Excel de debò, sense comprovar | Comprovar | pendent |
+| 40 | L'exportació a Excel deixa els totals calculats dins del fitxer (`recalc()`: sumes, restes, productes, divisions i SUM, també en fórmules compartides). Abans confiava que l'Excel els recalculés en obrir, i a la vista protegida i als visors del telèfon sortien a zero | Fet | Comprovar | pendent |
 
 ## Què té Field Service Log que aquí no hi és
 

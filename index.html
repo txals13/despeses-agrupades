@@ -1122,6 +1122,31 @@ function tplCol(sc,d){const c=sc.cols;if(d.categoria==='Àpat'){const h=/^(\d{1,
 function setCell(xml,ref,val){let hit=false;const out=xml.replace(new RegExp('<c r="'+ref+'"([^>]*?)(/>|>[\\s\\S]*?</c>)'),(m,at,rest)=>{if(rest.includes('<f'))return m;hit=true;at=at.replace(/ t="\w+"/,'');
     return typeof val==='number'?`<c r="${ref}"${at}><v>${val}</v></c>`:`<c r="${ref}"${at} t="inlineStr"><is><t xml:space="preserve">${esc(val)}</t></is></c>`});
   return hit?out:xml}
+/* Calcula les fórmules del full i en deixa el resultat escrit a cada cel·la. Un .xlsx guarda, al costat de cada fórmula,
+   l'últim valor calculat, i molts visors (la vista protegida de l'Excel, el telèfon, la vista prèvia del correu) ensenyen
+   aquest valor sense tornar a calcular: si no s'actualitza, els totals surten a zero. Entén sumes, restes, productes,
+   divisions, parèntesis i SUM(), també en fórmules compartides; una fórmula que no entén la deixa com estava. */
+function recalc(xml){const num={},F={},sh={},memo={},busy=new Set(),un=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+  for(const[,c,r,at,inn]of xml.matchAll(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){if(inn==null)continue;
+    const f=/<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(inn),v=/<v>([\s\S]*?)<\/v>/.exec(inn)?.[1];
+    if(f){const si=/ si="(\d+)"/.exec(f[1])?.[1],tx=f[2]!=null?un(f[2]):null;if(si!=null&&tx!=null)sh[si]={tx,c:colN(c),r:+r};F[c+r]={tx,si,c:colN(c),r:+r}}
+    else if(!/ t="/.test(at)&&v!=null&&v!==''&&isFinite(v))num[c+r]=+v}
+  /* una fórmula compartida només s'escriu a la primera cel·la; a les altres és la mateixa amb les referències desplaçades */
+  for(const x of Object.values(F))if(x.tx==null){const m=sh[x.si];if(m)x.tx=m.tx.replace(/(\$?)([A-Z]{1,3})(\$?)(\d+)/g,(_,a,C,b,R)=>a+(a?C:colS(colN(C)+x.c-m.c))+b+(b?R:+R+x.r-m.r))}
+  const val=ref=>{if(ref in memo)return memo[ref];const f=F[ref];if(!f)return num[ref]||0;if(f.tx==null||busy.has(ref))throw 0;busy.add(ref);const x=ev(f.tx);busy.delete(ref);return memo[ref]=x};
+  const ev=tx=>{const s=tx.replace(/\s+/g,''),tk=s.match(/\d+(?:\.\d+)?(?:E[+-]?\d+)?|\$?[A-Z]{1,3}\$?\d+|[A-Z]+(?=\()|[-+*\/(),:]/g)||[];if(tk.join('')!==s)throw 0;let i=0;
+    const isRef=t=>/^\$?[A-Z]{1,3}\$?\d+$/.test(t||''),cl=t=>t.replace(/\$/g,''),cr=t=>{const m=/^([A-Z]+)(\d+)$/.exec(cl(t));return[colN(m[1]),+m[2]]},
+      rng=(a,b)=>{const[c1,r1]=cr(a),[c2,r2]=cr(b);let t=0;for(let c=Math.min(c1,c2);c<=Math.max(c1,c2);c++)for(let r=Math.min(r1,r2);r<=Math.max(r1,r2);r++)t+=val(colS(c)+r);return t},
+      expr=()=>{let x=term();while(tk[i]==='+'||tk[i]==='-'){const o=tk[i++],y=term();x=o==='+'?x+y:x-y}return x},
+      term=()=>{let x=una();while(tk[i]==='*'||tk[i]==='/'){const o=tk[i++],y=una();x=o==='*'?x*y:x/y}return x},
+      una=()=>tk[i]==='-'?(i++,-una()):tk[i]==='+'?(i++,una()):prim(),
+      prim=()=>{const t=tk[i++];if(t==='('){const x=expr();if(tk[i++]!==')')throw 0;return x}
+        if(t==='SUM'&&tk[i]==='('){i++;let a=0;for(;;){if(isRef(tk[i])&&tk[i+1]===':'&&isRef(tk[i+2])){a+=rng(tk[i],tk[i+2]);i+=3}else a+=expr();if(tk[i]===','){i++;continue}break}if(tk[i++]!==')')throw 0;return a}
+        if(isRef(t))return val(cl(t));if(/^\d/.test(t||''))return+t;throw 0};
+    const x=expr();if(i!==tk.length||!isFinite(x))throw 0;return x};
+  for(const ref of Object.keys(F)){let x;try{x=Math.round(val(ref)*1e10)/1e10}catch(e){continue}
+    xml=xml.replace(new RegExp('(<c r="'+ref+'")([^>]*?)>([\\s\\S]*?)</c>'),(m,a,at,inn)=>a+at.replace(/ t="\w+"/,'')+'>'+inn.replace(/<v>[\s\S]*?<\/v>/,'')+'<v>'+x+'</v></c>')}
+  return xml}
 const xlDate=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5)+25569;
 const tpls=()=>{try{const l=JSON.parse(LS.get('dg_tpl')||'[]');return Array.isArray(l)?l.filter(t=>t?.id&&t.nom):[]}catch(e){return[]}};
 function rTpl(){const l=tpls();
@@ -1149,7 +1174,8 @@ $('#xls').onchange=async e=>{const T=tpls().find(t=>t.id===e.target.value),st=t=
         ds.slice(i,i+sc.rows.length).forEach((dt,k)=>{const r=sc.rows[k];xml=setCell(xml,sc.dateCol+r,xlDate(dt));for(const[c,v]of Object.entries(byMon[mon][dt]))xml=setCell(xml,c+r,v)});
         if(sc.nom&&nom)xml=setCell(xml,sc.nom,nom);if(sc.motiu)xml=setCell(xml,sc.motiu,gName(cur)+(per?' · '+per:''));if(sc.data)xml=setCell(xml,sc.data,today);
         if(sc.divisa&&!(mon==='EUR'&&/eur/i.test(sc.divTxt(sc.divisa))))xml=setCell(xml,sc.divisa,mon);
-        /* els totals són fórmules: es demana a l'Excel que les torni a calcular en obrir */
+        /* els totals són fórmules: es deixen calculats, i a més es demana a l'Excel que les torni a calcular en obrir */
+        xml=recalc(xml);
         const out=files.map(f=>f.name===sc.sheet?{name:f.name,data:te.encode(xml)}:f.name==='xl/workbook.xml'?{name:f.name,data:te.encode((w=>/<calcPr\b/.test(w)?w.replace(/<calcPr\b([^>]*?)\/>/,(m,a)=>`<calcPr${a.replace(/ fullCalcOnLoad="\w+"/,'')} fullCalcOnLoad="1"/>`):w.replace(/(<extLst>|<\/workbook>)/,'<calcPr fullCalcOnLoad="1"/>$1'))(td.decode(f.data)))}:f);
         if(made)await new Promise(r=>setTimeout(r,500));
         await dl.save({filename:(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+T.nom+(per?' '+per:'')+(mon!=='EUR'?' '+mon:'')+(i?' ('+(i/sc.rows.length+1)+')':'')+'.xlsx',data:await zip(out)});made++}}

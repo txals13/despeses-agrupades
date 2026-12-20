@@ -76,6 +76,9 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   caselles de nom, motiu, data i divisa. Només entén plantilles d'una fila per
   dia; feta i provada amb una sola plantilla, que no és al repositori.
 - Un fitxer per moneda, i un de nou quan s'acaben les files.
+- `recalc()` calcula les fórmules i en desa el resultat, perquè molts visors
+  ensenyen el valor desat sense recalcular. Només entén aritmètica i `SUM`; el
+  que no entén ho deixa com estava.
 
 ## Provar
 
