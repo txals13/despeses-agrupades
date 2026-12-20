@@ -24,7 +24,7 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   carrega a la mateixa pàgina perquè no calgui un Worker.
 - `manifest.webmanifest`, `icon-*.png`: instal·lació.
 - `manual.html` i `manual/`: manual per a l'usuari, enllaçat des de Grups. Les
-  21 captures són a 375 px, de dos grups inventats: «Fira de Lleida» (viatge) i
+  20 captures són a 375 px, de dos grups inventats: «Fira de Lleida» (viatge) i
   «Bar La Llotja» (negoci, amb albarans i factures). Si canvia una pantalla,
   s'han de tornar a fer i repassar el text.
 
@@ -54,8 +54,8 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   albarans ja facturats: `totals()` i `monthDocs()` no els sumen, i per tant
   tampoc el Resum, les fitxes ni les exportacions. `linesOf()` dona a una
   factura sense línies les dels seus albarans.
-- `dedu(d)` diu si l'IVA es podria deduir (factura o subministrament amb número,
-  data i NIF vàlid) i què hi falta. És una pista, no cap regla fiscal completa.
+- L'IVA és una dada més (base, quota i tipus): l'app el desa i el suma, però no
+  diu si es pot deduir ni res de gestió fiscal. L'usuari ho va demanar així.
 - `estCard()` i `byYear()`: fitxa d'establiment any per any i avís del model 347
   (`L347`, 3.005,06 € amb IVA, només en euros).
 - Secció `paquet per a la gestoria`: zip amb el llibre de factures rebudes (CSV)

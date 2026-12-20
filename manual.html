@@ -159,7 +159,7 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
     <li><strong>A retornar:</strong> marca el que s'ha de tornar a qui ho ha pagat de la seva butxaca. Mentre no la toques, l'app la posa sola: és a retornar el que s'ha pagat amb targeta personal o en efectiu. Si la marques o la desmarques tu, mana el que hi has posat.</li>
    </ul>
    <h3>Quin document és</h3>
-   <p>Més avall hi ha el tipus de document (tiquet, factura, albarà…), el número i el NIF de l'establiment. Si la despesa porta IVA però no és una factura completa, a sota dels imports hi diu que l'IVA no es podria deduir i per què. Si no portes un negoci, no en facis cas.</p>
+   <p>Més avall hi ha el tipus de document (tiquet, factura, albarà…), el número i el NIF de l'establiment.</p>
   </div>
   <figure><img src="manual/04-pagament.jpg" alt="Camps de pagament i de document: Pagat amb, Targeta acabada en, D'això en efectiu, A retornar, Tipus de document, Número i NIF" loading="lazy" width="375" height="812"><figcaption>Forma de pagament i dades del document</figcaption></figure>
  </div>
@@ -215,7 +215,7 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
  <div class="pas">
   <div>
    <h3>Les taules</h3>
-   <p>El resum desglossa l'import per categoria, per forma de pagament (amb cada targeta per separat), per «A retornar» i «No retornable», per si l'IVA és de factures completes o no, i per establiment.</p>
+   <p>El resum desglossa l'import per categoria, per forma de pagament (amb cada targeta per separat), per «A retornar» i «No retornable», i per establiment.</p>
    <ul>
     <li><strong>Tocar un nom subratllat</strong> obre la seva fitxa: les despeses que hi ha al darrere. Des d'allà es pot obrir cada despesa i tornar.</li>
     <li><strong>Tocar una capçalera</strong> ordena la taula per aquella columna; tornant-la a tocar, a l'inrevés.</li>
@@ -223,7 +223,7 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
    <p>Els establiments s'uneixen encara que no s'hagin escrit exactament igual a tots els tiquets.</p>
    <div class="nota">Una despesa pagada a mitges surt sencera tant si filtres per efectiu com per targeta. A les files «Efectiu» i «A retornar», en canvi, només hi compta la part que toca.</div>
   </div>
-  <figure><img src="manual/09-resum-taules.jpg" alt="Resum per forma de pagament, a retornar o no, IVA de factures completes o no, i per establiment" loading="lazy" width="375" height="812"><figcaption>Per forma de pagament i per establiment</figcaption></figure>
+  <figure><img src="manual/09-resum-taules.jpg" alt="Resum per forma de pagament, a retornar o no, i per establiment" loading="lazy" width="375" height="812"><figcaption>Per forma de pagament i per establiment</figcaption></figure>
  </div>
 </section>
 
@@ -290,31 +290,23 @@ footer{color:var(--mute);font-size:14px;margin-top:50px;border-top:1px solid var
  </div>
  <div class="pas">
   <div>
-   <h3>L'IVA que es pot deduir</h3>
-   <p>Per deduir l'IVA cal una factura amb número, data i el NIF de qui la fa. Al <b class="bt">Resum</b>, la fila <strong>IVA que no es podria deduir</strong> obre la llista de les despeses que no ho compleixen, i a cadascuna hi diu què li falta. Serveix per saber quines factures cal demanar.</p>
-   <div class="nota">És una pista, no un consell fiscal: l'app només mira si hi ha les dades. Què es pot deduir de debò ho diu la gestoria.</div>
-  </div>
-  <figure><img src="manual/19-iva.jpg" alt="Fitxa IVA que no es podria deduir: una factura sense número i un albarà sense factura" loading="lazy" width="375" height="812"><figcaption>Despeses amb IVA que no es podria deduir</figcaption></figure>
- </div>
- <div class="pas">
-  <div>
    <h3>La fitxa d'un proveïdor i el model 347</h3>
    <p>Al Resum, toca un establiment: a dalt surt el seu NIF i una taula <strong>Any per any</strong> amb tot el que s'hi ha gastat al grup, sigui quin sigui el període triat.</p>
    <p>Si un any passa de 3.005,06 € amb IVA, hi diu «model 347». El Resum té, a més, una targeta <strong>Model 347</strong> amb tots els establiments que hi passen. Són els proveïdors que normalment s'han de declarar: avisa'n la gestoria.</p>
   </div>
-  <figure><img src="manual/20-proveidor.jpg" alt="Fitxa de l'establiment Begudes Segre amb el NIF i la taula Any per any, que marca el 2026 com a model 347" loading="lazy" width="375" height="812"><figcaption>Fitxa d'un proveïdor</figcaption></figure>
+  <figure><img src="manual/19-proveidor.jpg" alt="Fitxa de l'establiment Begudes Segre amb el NIF i la taula Any per any, que marca el 2026 com a model 347" loading="lazy" width="375" height="812"><figcaption>Fitxa d'un proveïdor</figcaption></figure>
  </div>
  <div class="pas">
   <div>
    <h3>El paquet per a la gestoria</h3>
    <p>Al Resum, tria el període (per exemple un trimestre) i toca <b class="bt">Per a la gestoria: llibre de factures i documents (.zip)</b>. Baixa un fitxer amb:</p>
    <ul>
-    <li>el <strong>llibre de factures rebudes</strong>, que s'obre amb Excel: una fila per document i tipus d'IVA, amb el NIF, la base, la quota, el total, si l'IVA es podria deduir i què hi falta;</li>
+    <li>el <strong>llibre de factures rebudes</strong>, que s'obre amb Excel: una fila per document i tipus d'IVA, amb el NIF, la base, el tipus i la quota d'IVA i el total;</li>
     <li>la carpeta <strong>documents</strong>, amb les fotos i els PDF, numerats igual que al llibre.</li>
    </ul>
    <p>Sota el botó hi diu què s'hi ha posat i què n'ha quedat fora. Els albarans i els comprovants de targeta no hi entren, perquè no són factures.</p>
   </div>
-  <figure><img src="manual/21-gestoria.jpg" alt="Resum del quart trimestre amb el botó Per a la gestoria i, a sota, el missatge Paquet fet" loading="lazy" width="375" height="812"><figcaption>El paquet del trimestre</figcaption></figure>
+  <figure><img src="manual/20-gestoria.jpg" alt="Resum del quart trimestre amb el botó Per a la gestoria i, a sota, el missatge Paquet fet" loading="lazy" width="375" height="812"><figcaption>El paquet del trimestre</figcaption></figure>
  </div>
 </section>
 
