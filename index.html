@@ -1002,20 +1002,15 @@ function estNames(l){const nif={},cnt={},lab={},up=s=>+(s===s.toUpperCase());
   for(const d of l){const n=d.proveidor.trim();if(n){const c=cnt[key(d)]??={};c[n]=(c[n]||0)+1}}
   for(const k in cnt)lab[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1]||up(a[0])-up(b[0])||a[0].localeCompare(b[0]))[0][0];
   return d=>lab[key(d)]||'Sense nom'}
-/* Model 347: s'hi declaren els proveïdors amb qui s'ha passat de 3.005,06 € en un any natural, IVA inclòs. Aquí es compta
-   per establiment unificat, per any i per moneda, i s'avisa dels que passen del límit en euros. És un avís per no
-   oblidar-se'n: què hi entra i què no (el que porta retenció, per exemple) ho sap la gestoria. */
-const L347=3005.06;
+/* el que s'ha gastat a cada establiment, per any i per moneda */
 function byYear(l,en){const o={};for(const d of l){const y=(d.data||'').slice(0,4);if(!y)continue;const e=en(d),x=(o[e+'|'+y+'|'+d.moneda]??={e,y,c:d.moneda,n:0,t:0});x.n++;x.t+=docTotal(d)}
   return Object.values(o).sort((a,b)=>b.y.localeCompare(a.y)||b.t-a.t)}
-const is347=x=>x.c==='EUR'&&x.t>L347;
 function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}const l=period();$('#prodBox').hidden=true;
   if(!l.length){$('#res').innerHTML=`<div class="empty">${cur?(monthDocs().length?'Cap despesa amb aquests filtres.':'Sense despeses en aquest període.'):'Crea un grup per començar.'}</div>`;return}
   const curs=[...new Set(l.map(d=>d.moneda))].sort(),cat={},cnt={},pay={},est={},lcat={},tot={},base={},en=estNames(docs);
   for(const d of l){const t=docTotal(d),c=d.moneda,k=d.categoria||'Sense categoria';
     add(cat,k,c,t);cnt[k]=(cnt[k]||0)+1;for(const[p,x]of paySplit(d,t))add(pay,p,c,x);add(est,en(d),c,t);tot[c]=(tot[c]||0)+t;base[c]=(base[c]||0)+docBase(d);
     for(const x of linesOf(d))add(lcat,x.categoria||'Altres',c,x.total)}
-  const yrs=new Set(l.map(d=>(d.data||'').slice(0,4))),ests=new Set(l.map(en)),big=byYear(gdocs().filter(counts),en).filter(x=>is347(x)&&yrs.has(x.y)&&ests.has(x.e));
   const one=curs.length===1?curs[0]:null,payRows=Object.keys(pay).sort((a,b)=>payOrd(a)-payOrd(b)||a.localeCompare(b)).map(k=>{const[p,n]=k.split('|');return[p?PAY[p]+(n?' ···· '+n:''):'Sense indicar',pay[k],'','pay:'+(k||'-')]}),
     ret={},noret={};for(const d of l){const t=docTotal(d),x=retOf(d,t);if(x)ret[d.moneda]=(ret[d.moneda]||0)+x;if(t-x)noret[d.moneda]=(noret[d.moneda]||0)+t-x}
   const retRows=[['A retornar o no',null,'sec'],...(Object.keys(ret).length?[['A retornar',ret,'','ret:1']]:[]),...(Object.keys(noret).length?[['No retornable',noret,'','ret:0']]:[])];
@@ -1023,8 +1018,6 @@ function rRes(){fillPer();rFilt();$('#fitxa').hidden=!fit;if(fit){rFit();return}
    <div>IVA<b class="num" style="text-align:left">${esc(money(tot[one]-base[one],one))}</b></div><div>Despeses<b>${l.length}</b></div></div>`:'')
    +tbl(gName(cur)||'Resum',[['Per categoria',null,'sec'],...sorted(cat).map(([k,v])=>[`${k} (${cnt[k]})`,v,'','cat:'+k]),['Total',tot,'tot'],['Per forma de pagament',null,'sec'],...payRows,...retRows],curs,one?'':'Cada moneda té la seva columna; no es converteix res.','rg','Concepte')
    +tbl('Per establiment',sorted(est).slice(0,15).map(([k,v])=>[k,v,'','est:'+k]),curs,'','re','Establiment')
-   +(big.length?`<div class="card" id="c347"><h3>Model 347</h3><p class="mute" style="margin:0 0 6px">Establiments d'aquest resum que passen de ${esc(money(L347,'EUR'))} en un any, IVA inclòs, comptant tot el grup. Normalment s'han de declarar al model 347: digues-ho a la gestoria.</p><div class="scroll"><table><tbody>
-     ${big.map(x=>`<tr><td><button class="lk" data-fit="est:${esc(x.e)}">${esc(x.e)}</button></td><td>${x.y}</td><td class="num">${esc(money(x.t,'EUR'))}</td></tr>`).join('')}</tbody></table></div></div>`:'')
    +(Object.keys(lcat).length?tbl('Per categoria de producte',sorted(lcat).map(([k,v])=>[k,v,'','lcat:'+k]),curs,'Sense IVA, segons el detall de línies; pot no sumar el total si alguna factura té línies per revisar (⚠).','rl','Categoria'):'');
   $('#prodBox').hidden=!l.some(d=>linesOf(d).length);if(!$('#prodBox').hidden)rProd()}
 for(const s of['#mRes','#fEst','#fCat','#fPay','#fRet','#dFrom','#dTo'])$(s).onchange=rRes;
@@ -1060,13 +1053,12 @@ function prodMonths(L,c){const mon={};
    <p class="mute" style="margin:0 0 6px;font-size:13px">Preu mitjà sense IVA de cada mes. L'escala va del preu més baix al més alt, no comença a zero.</p>
    <div class="scroll"><table><thead><tr><th>Mes</th><th class="num">Comprat</th><th class="num">Total s/IVA</th><th class="num">Preu mitjà</th></tr></thead><tbody>
    ${R.map(r=>`<tr><td>${esc(mLabel(r.m))}${isLo(r)?' <b>· més barat</b>':isHi(r)?' <span class="mute">· més car</span>':''}</td><td class="num">${esc(fx(r.q))} ${esc(r.u)}</td><td class="num">${esc(money(r.s,c))}</td><td class="num">${esc(money(r.p,c))}</td></tr>`).join('')}</tbody></table></div></div>`}
-/* Dades d'un establiment per a la seva fitxa: el NIF i el que s'hi ha gastat cada any en tot el grup, amb l'avís del 347 */
+/* Dades d'un establiment per a la seva fitxa: el NIF i el que s'hi ha gastat cada any en tot el grup */
 function estCard(k,en){const all=gdocs().filter(d=>counts(d)&&en(d)===k),Y=byYear(all,en),nifs=[...new Set(all.map(d=>d.nif_proveidor.trim().toUpperCase()).filter(Boolean))],names=[...new Set(all.map(d=>d.proveidor.trim()).filter(n=>n&&n!==k))];
   if(!all.length)return'';
   return`<div class="card" id="estC"><h3>Any per any</h3><p class="mute" style="margin:0 0 6px">${nifs.length?'NIF '+esc(nifs.join(', ')):'Sense NIF en cap document'}${names.length?' · també escrit '+esc(names.slice(0,3).map(n=>'«'+n+'»').join(', ')):''}. Aquí hi compta tot el grup, no només el període i els filtres de dalt.</p>
    ${Y.length?`<div class="scroll"><table><thead><tr><th>Any</th><th class="num">Despeses</th><th class="num">Total amb IVA</th></tr></thead><tbody>
-   ${Y.map(x=>`<tr><td>${x.y}${is347(x)?' <b>· model 347</b>':''}</td><td class="num">${x.n}</td><td class="num">${esc(money(x.t,x.c))}</td></tr>`).join('')}</tbody></table></div>
-   ${Y.some(is347)?`<p class="mute" style="margin:6px 0 0;font-size:13px">«Model 347»: aquell any passa de ${esc(money(L347,'EUR'))}, IVA inclòs, i normalment s'ha de declarar. Digues-ho a la gestoria.</p>`:''}`:'<p class="mute" style="margin:0">Cap document amb data.</p>'}</div>`}
+   ${Y.map(x=>`<tr><td>${x.y}</td><td class="num">${x.n}</td><td class="num">${esc(money(x.t,x.c))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute" style="margin:0">Cap document amb data.</p>'}</div>`}
 const pKey=s=>String(s??'').trim().toUpperCase();
 function rFit(){const box=$('#fitxa'),{t,k}=fit,en=estNames(docs),l=period().sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));$('#res').innerHTML='';$('#prodBox').hidden=true;
   const top=(kind,tit)=>`<button class="ghost" id="fitBack" style="width:100%;margin-bottom:12px">← Torna al resum</button><p class="mute" style="margin:0">${esc(kind)} · segons el període i els filtres de dalt</p><h2 style="margin:0 0 10px">${esc(tit)}</h2>`;

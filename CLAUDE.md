@@ -56,8 +56,8 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   factura sense línies les dels seus albarans.
 - L'IVA és una dada més (base, quota i tipus): l'app el desa i el suma, però no
   diu si es pot deduir ni res de gestió fiscal. L'usuari ho va demanar així.
-- `estCard()` i `byYear()`: fitxa d'establiment any per any i avís del model 347
-  (`L347`, 3.005,06 € amb IVA, només en euros).
+- `estCard()` i `byYear()`: fitxa d'establiment amb el total de cada any.
+  No avisa del model 347 ni de res fiscal (l'usuari ho va fer treure).
 - Secció `paquet per a la gestoria`: zip amb el llibre de factures rebudes (CSV)
   i la carpeta `documents/`. Sense albarans ni comprovants de targeta.
 
