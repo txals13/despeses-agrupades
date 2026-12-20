@@ -163,6 +163,7 @@ tr:last-child td{border-bottom:0}
 <section class="view" id="v-resum">
  <div class="tools"><select id="mRes" aria-label="Període"></select><button class="ghost" id="csv">Exporta CSV</button></div>
  <select id="xls" aria-label="Exporta a una plantilla d'Excel" style="width:100%;margin-top:8px" hidden></select>
+ <button class="ghost" id="gest" style="width:100%;margin-top:8px">Per a la gestoria: llibre de factures i documents (.zip)</button>
  <p class="mute" id="xlsSt" style="margin:6px 0 0;font-size:13px" role="status"></p>
  <div class="filt" id="rng" hidden><label class="mute">Des del<input type="date" id="dFrom"></label><label class="mute">Fins al<input type="date" id="dTo"></label></div>
  <div class="filt" id="filt" hidden><select id="fEst" aria-label="Filtra per establiment"></select><select id="fCat" aria-label="Filtra per categoria"></select><select id="fPay" aria-label="Filtra per forma de pagament"></select><select id="fRet" aria-label="Filtra per si és a retornar"><option value="">A retornar o no</option><option value="1">Només a retornar</option><option value="0">Només no retornables</option></select><button class="ghost" id="fClr" hidden>Treu els filtres</button></div>
@@ -1136,8 +1137,9 @@ function rProd(){fSel($('#fLcat'),'Totes les categories de producte',[...new Set
     <td class="num ${ch>0.5?'up':ch<-0.5?'dn':''}">${ch==null?'—':(ch>0?'+':'')+fx(ch,1)+'%'}</td><td class="num">${esc(fx(x.q))} ${esc(x.u)}</td></tr>`}).join(''):'<tr><td colspan="5" class="empty">Cap producte coincideix.</td></tr>'}
 $('#qp').oninput=rProd;$('#fLcat').onchange=rProd;$('#prodMore').onclick=()=>{prodAll=!prodAll;rProd()};
 
+const csvTxt=rows=>'\uFEFF'+rows.map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
 async function csv(rows,name){
-  const data='\uFEFF'+rows.map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  const data=csvTxt(rows);
   try{if(!dl)throw 0;await dl.save({filename:name,data});}catch(e){try{await navigator.clipboard.writeText(data);toast('CSV copiat al porta-retalls')}catch(_){toast('No s\'ha pogut exportar')}}}
 const fName=s=>(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+s+(perLab($('#mRes').value)?' '+perLab($('#mRes').value):'')+'.csv';
 $('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establiment','NIF','Tipus','Número','Concepte','Base','IVA','Total','Moneda','Pagat amb','Targeta','En efectiu','A retornar','IVA deduïble','Notes']];
@@ -1164,13 +1166,13 @@ async function unzip(buf){const b=new Uint8Array(buf),td=new TextDecoder(),out=[
   return out}
 const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
 const crc32=b=>{let c=-1;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
-async function zip(files){const te=new TextEncoder(),loc=[],cen=[];let off=0;
+async function zip(files,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'){const te=new TextEncoder(),loc=[],cen=[];let off=0;
   for(const f of files){const nm=te.encode(f.name),z=await pipeZ(f.data,CompressionStream),c=crc32(f.data),h=new DataView(new ArrayBuffer(30)),k=new DataView(new ArrayBuffer(46));
     h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(8,8,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,z.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
     k.setUint32(0,0x02014b50,true);k.setUint16(4,20,true);k.setUint16(6,20,true);k.setUint16(8,0x800,true);k.setUint16(10,8,true);k.setUint16(14,0x21,true);k.setUint32(16,c,true);k.setUint32(20,z.length,true);k.setUint32(24,f.data.length,true);k.setUint16(28,nm.length,true);k.setUint32(42,off,true);
     loc.push(h,nm,z);cen.push(k,nm);off+=30+nm.length+z.length}
   const cl=cen.reduce((a,x)=>a+x.byteLength,0),end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cl,true);end.setUint32(16,off,true);
-  return new Blob([...loc,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+  return new Blob([...loc,...cen,end],{type})}
 const colN=s=>[...s].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0),colS=n=>{let s='';for(;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
 /* a quina columna va cada cosa, pel text de la capçalera (sense accents ni espais); en castellà, català i anglès */
 const TPLCOL=[[/^(desayuno|esmorzar|breakfast)/,'esm'],[/^(comida|almuerzo|dinar|lunch)$/,'din'],[/^(cena|sopar|dinner)/,'sop'],[/^(manutencion|apats?|comidas|dietas?)$/,'apat'],
@@ -1263,6 +1265,33 @@ $('#xls').onchange=async e=>{const T=tpls().find(t=>t.id===e.target.value),st=t=
     st(`Excel fet: ${n} ${n===1?'despesa':'despeses'} en ${days} ${days===1?'dia':'dies'}`+(made>1?`, en ${made} fitxers (un per moneda, i un de nou cada ${sc.rows.length} dies)`:'')+'.'+(noDate?` Han quedat fora ${noDate} sense data.`:'')+(lost?` Han quedat fora ${lost} que no tenen columna a la plantilla.`:''))}
   catch(err){st('No s\'ha pogut fer l\'Excel: '+(err?.message||'error inesperat')+'.')}};
 rTpl();
+
+/* ---------- paquet per a la gestoria ----------
+   Un zip amb el llibre de factures rebudes del que es veu al Resum (un CSV amb una fila per document i tipus d'IVA) i,
+   a la carpeta «documents», les fotos i els PDF de cada un, amb el mateix número d'ordre que al llibre. No hi entren els
+   albarans ni els comprovants de targeta, que no són factures. Quan el desglossament d'IVA d'un document no quadra amb
+   el seu total, surt en una sola fila amb la base i la quota globals. */
+$('#gest').onclick=async e=>{const b=e.target,st=t=>$('#xlsSt').textContent=t,all=period(),out=t=>all.filter(d=>d.tipus===t).length,
+    l=all.filter(d=>d.tipus!=='albarà'&&d.tipus!=='comprovant de targeta').sort((x,y)=>(x.data+x.hora).localeCompare(y.data+y.hora)||x.creat.localeCompare(y.creat));
+  if(!l.length){st('No hi ha cap factura ni tiquet amb aquest període i aquests filtres.');return}
+  b.disabled=true;
+  try{const files=[],safe=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30),
+      rows=[['Núm.','Data','Número de factura','Proveïdor','NIF','Document','Categoria','Concepte','Base','% IVA','Quota d\'IVA','Total del document','Moneda','IVA deduïble','Què hi falta','Pagat amb','Fitxers']];
+    let i=0,miss=0,nf=0,noD=0;
+    for(const d of l){i++;st(`Preparant ${i} de ${l.length}…`);const n=String(i).padStart(3,'0'),t=r2(docTotal(d)),bs=r2(docBase(d)),x=dedu(d),stem=`${n} ${d.data||'sense-data'} ${safe(d.proveidor)}${d.numero?' '+safe(d.numero):''}`,names=[];
+      let k=0;for(const[id,ext]of[...d.imgs.map(id=>[id,'jpg']),...d.pdfs.map(id=>[id,'pdf'])]){const bl=await assets.get(id).catch(()=>null);if(!bl){miss++;continue}
+        k++;const nm=`${stem}${k>1?' ('+k+')':''}.${ext}`;files.push({name:'documents/'+nm,data:new Uint8Array(await bl.arrayBuffer())});names.push(nm);nf++}
+      const parts=d.iva.filter(v=>v.base||v.quota),okIva=parts.length>0&&Math.abs(parts.reduce((a,v)=>a+v.base+v.quota,0)-t)<=0.05,rate=bs?Math.round((t-bs)/bs*1000)/10:0,
+        one=parts.length===1?parts[0].tipus:[0,4,5,10,21].includes(rate)?rate:'';
+      if(x&&!x.ok)noD++;
+      (okIva?parts.map(v=>[r2(v.base),v.tipus,r2(v.quota)]):[[bs,one,r2(t-bs)]]).forEach(([ba,ti,qu],j)=>rows.push([j?'':i,d.data,d.numero,d.proveidor,d.nif_proveidor.toUpperCase(),d.tipus,d.categoria,d.concepte,ba,ti,qu,j?'':t,d.moneda,x?x.ok?'sí':'no':'sense IVA',x&&!x.ok?x.why.join(', '):'',PAY[d.pagat]||'',j?'':names.join(', ')]))}
+    st('Tancant el zip…');files.unshift({name:'llibre de factures rebudes.csv',data:new TextEncoder().encode(csvTxt(rows))});
+    const per=perLab($('#mRes').value),alb=out('albarà'),slip=out('comprovant de targeta');
+    await dl.save({filename:(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' gestoria'+(per?' '+per:'')+'.zip',data:await zip(files,'application/zip')});
+    st(`Paquet fet: ${l.length} ${l.length===1?'document':'documents'} al llibre i ${nf} ${nf===1?'fitxer':'fitxers'}.`+(noD?` ${noD===1?'N\'hi ha 1':'N\'hi ha '+noD} amb IVA que no es podria deduir; al llibre hi diu què hi falta.`:'')
+      +(alb||slip?` Han quedat fora ${[alb&&(alb===1?'1 albarà sense factura':alb+' albarans sense factura'),slip&&(slip===1?'1 comprovant de targeta':slip+' comprovants de targeta')].filter(Boolean).join(' i ')}.`:'')+(miss?` ${miss} fitxers no s'han trobat en aquest aparell.`:''))}
+  catch(err){st('No s\'ha pogut fer el paquet: '+(err?.message||'error inesperat')+'.')}
+  b.disabled=false};
 
 /* ---------- dades en aquest aparell ---------- */
 const bUrl=new Map();
