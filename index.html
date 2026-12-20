@@ -194,7 +194,9 @@ tr:last-child td{border-bottom:0}
  <div id="glist"></div>
  <div class="card"><h3>Clau de Gemini</h3>
   <p class="mute" style="margin:0">Perquè l'app llegeixi sola els tiquets i els PDF cal una clau de Gemini, que és gratuïta: es demana a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Es desa només en aquest aparell, i les fotos s'envien a Google per llegir-les. Amb una clau gratuïta, Google pot fer servir el que rep per millorar els seus productes. Sense clau, les despeses s'entren a mà.</p>
-  <div class="inl"><input id="gemK" type="text" style="-webkit-text-security:disc" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Enganxa la clau aquí" aria-label="Clau de Gemini"><span id="gemSt" class="mute" style="align-self:center"></span></div></div>
+  <div class="inl"><input id="gemK" type="text" style="-webkit-text-security:disc" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Enganxa la clau aquí" aria-label="Clau de Gemini"><span id="gemSt" class="mute" style="align-self:center"></span></div>
+  <button class="ghost" id="gemShare" style="width:100%;margin-top:8px" hidden>Passa la clau a un altre equip</button>
+  <p class="mute" id="gemShareSt" style="margin:8px 0 0;font-size:13px" role="status"></p></div>
  <div class="card"><h3>Còpia de seguretat</h3>
   <p class="mute" style="margin:0">Les despeses només són en aquest aparell: si esborres les dades del navegador o canvies de telèfon, es perden. Exporta una còpia de tant en tant; porta tots els grups, les despeses, les fotos i els PDF.</p>
   <button class="ghost" id="expAll" style="width:100%;margin-top:8px">Exporta una còpia (.json)</button>
@@ -276,7 +278,12 @@ function show(v,keep){
   if(v==='documents')rDocs();if(v==='resum')rRes();if(v==='grups')rGrups();if(v==='escanejar'){rStart();rQueue();rRecent()}
   if(!keep)scrollTo(0,0);
 }
-const route=()=>show((location.hash||'#escanejar').slice(1)||'escanejar');
+/* Un enllaç que acaba en #clau=… porta la clau de Gemini d'un altre equip: es desa aquí i es treu de l'adreça perquè no
+   quedi a l'historial. El que va darrere del # no s'envia a cap servidor. */
+function takeKey(){const m=/^#clau=(.+)$/.exec(location.hash);if(!m)return false;let k='';try{k=decodeURIComponent(m[1]).trim()}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search+'#grups');show('grups');
+  if(k){const i=$('#gemK');i.value=k;i.dispatchEvent(new Event('input'));toast('Clau de Gemini desada en aquest equip')}return true}
+const route=()=>{if(!takeKey())show((location.hash||'#escanejar').slice(1)||'escanejar')};
 addEventListener('hashchange',route);
 const refresh=()=>{rHead();if(view!=='revisar')show(view,1)};
 
@@ -1091,7 +1098,12 @@ async function gemini(prompt,o){const key=gemKey();if(!key)throw{code:'nokey'};
     const t=(j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(!t)throw{code:'api',message:'resposta buida'};
     return JSON.parse(t.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,''))};
   for(;;){try{return await call(MODELS[gemI])}catch(e){if(e?.code!=='model'||gemI>=MODELS.length-1)throw e;gemI++}}}
-const rGem=()=>{$('#gemSt').textContent=gemKey()?'Desada':'Sense clau'};
+const rGem=()=>{$('#gemSt').textContent=gemKey()?'Desada':'Sense clau';$('#gemShare').hidden=!gemKey();$('#gemShareSt').textContent=''};
+/* per canviar la clau a tots els equips: es canvia en un i s'envia aquest enllaç als altres */
+$('#gemShare').onclick=async()=>{const url=location.origin+location.pathname+'#clau='+encodeURIComponent(gemKey()),st=t=>$('#gemShareSt').textContent=t;
+  try{if(navigator.share){await navigator.share({title:'Clau de Despeses agrupades',text:'Obre aquest enllaç a l\'equip on vulguis posar la clau:',url});st('Enllaç enviat. En obrir-lo a l\'altre equip, la clau hi queda desada.')}
+    else{await navigator.clipboard.writeText(url);st('Enllaç copiat. Envia\'l a l\'altre equip (correu, WhatsApp…): en obrir-lo, la clau hi queda desada. Qui tingui l\'enllaç té la clau.')}}
+  catch(e){if(e?.name!=='AbortError'){st('No s\'ha pogut copiar. Copia\'l a mà:');prompt('Enllaç amb la clau',url)}}};
 $('#gemK').value=gemKey();rGem();
 $('#gemK').oninput=e=>{gemStop='';gemI=0;LS.set('dg_gem',e.target.value.trim());rGem();rQueue();if(gemKey()){if(stOff===false&&!openId&&/clau de Gemini/.test($('#status').textContent))setSt('');pump()}};
 
