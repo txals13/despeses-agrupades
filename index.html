@@ -162,6 +162,8 @@ tr:last-child td{border-bottom:0}
 </style>
 <section class="view" id="v-resum">
  <div class="tools"><select id="mRes" aria-label="Període"></select><button class="ghost" id="csv">Exporta CSV</button></div>
+ <select id="xls" aria-label="Exporta a una plantilla d'Excel" style="width:100%;margin-top:8px" hidden></select>
+ <p class="mute" id="xlsSt" style="margin:6px 0 0;font-size:13px" role="status"></p>
  <div class="filt" id="rng" hidden><label class="mute">Des del<input type="date" id="dFrom"></label><label class="mute">Fins al<input type="date" id="dTo"></label></div>
  <div class="filt" id="filt" hidden><select id="fEst" aria-label="Filtra per establiment"></select><select id="fCat" aria-label="Filtra per categoria"></select><select id="fPay" aria-label="Filtra per forma de pagament"></select><select id="fRet" aria-label="Filtra per si és a retornar"><option value="">A retornar o no</option><option value="1">Només a retornar</option><option value="0">Només no retornables</option></select><button class="ghost" id="fClr" hidden>Treu els filtres</button></div>
  <div id="fitxa" hidden></div>
@@ -200,6 +202,11 @@ tr:last-child td{border-bottom:0}
   <div class="inl"><input id="gemK" type="text" style="-webkit-text-security:disc" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Enganxa la clau aquí" aria-label="Clau de Gemini"><span id="gemSt" class="mute" style="align-self:center"></span></div>
   <button class="ghost" id="gemShare" style="width:100%;margin-top:8px" hidden>Passa la clau a un altre equip</button>
   <p class="mute" id="gemShareSt" style="margin:8px 0 0;font-size:13px" role="status"></p></div>
+ <div class="card"><h3>Plantilles d'Excel</h3>
+  <p class="mute" style="margin:0">Si has de presentar les despeses en un full d'Excel de l'empresa, puja'l aquí buit. Ha de tenir una fila per dia, amb una columna de data i una per cada tipus de despesa (esmorzar, dinar, sopar, gasolina, taxis, pàrquing, altres…). Després, al Resum, «Exporta a Excel» l'omple amb les despeses que s'hi veuen. La plantilla es desa només en aquest aparell.</p>
+  <div id="tplL"></div>
+  <div class="inl"><input id="tplNom" autocomplete="off" maxlength="80" placeholder="El teu nom, per a la casella del nom" aria-label="El teu nom, per a la casella del nom de la plantilla"><label class="fbtn">Puja una plantilla<input type="file" id="tplF" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>
+  <p class="mute" id="tplSt" style="margin:8px 0 0;font-size:13px" role="status"></p></div>
  <div class="card"><h3>Còpia de seguretat</h3>
   <p class="mute" style="margin:0">Les despeses només són en aquest aparell: si esborres les dades del navegador o canvies de telèfon, es perden. Exporta una còpia de tant en tant; porta tots els grups, les despeses, les fotos i els PDF.</p>
   <button class="ghost" id="expAll" style="width:100%;margin-top:8px">Exporta una còpia (.json)</button>
@@ -1059,6 +1066,96 @@ $('#csv').onclick=()=>{const rows=[['Grup','Data','Hora','Categoria','Establimen
 $('#csvL').onclick=()=>{const rows=[['Data','Establiment','Tipus','Número','Descripció','Categoria','Quantitat','Unitat','Preu s/IVA','IVA %','Total s/IVA','Moneda']];
   for(const{d,x}of pLines())rows.push([d.data,d.proveidor,d.tipus,d.numero,x.descripcio,x.categoria,x.quantitat,x.unitat,x.preu,x.iva,x.total,d.moneda]);
   csv(rows,fName('línies'))};
+
+/* ---------- plantilles d'Excel ----------
+   Un .xlsx és un zip amb XML. Per omplir una plantilla sense perdre'n res (colors, logotip, fórmules, notes, marges
+   d'impressió) no es torna a generar el full: es llegeix el zip, es canvien només les cel·les que toquen dins del
+   text XML del full i es torna a tancar el zip. No cal cap llibreria: el navegador ja sap comprimir i descomprimir.
+   La plantilla ha de ser «una fila per dia»: una capçalera amb la data i una columna per tipus de despesa. */
+const u16=(b,o)=>b[o]|b[o+1]<<8,u32=(b,o)=>(b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0;
+const pipeZ=async(buf,S)=>new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+async function unzip(buf){const b=new Uint8Array(buf),td=new TextDecoder(),out=[];let e=b.length-22;while(e>=0&&u32(b,e)!==0x06054b50)e--;if(e<0)throw new Error('el fitxer no és un Excel (.xlsx)');
+  let p=u32(b,e+16);
+  for(let i=u16(b,e+10);i>0;i--){if(u32(b,p)!==0x02014b50)throw new Error('el fitxer està malmès');
+    const m=u16(b,p+10),cs=u32(b,p+20),nl=u16(b,p+28),lo=u32(b,p+42),ds=lo+30+u16(b,lo+26)+u16(b,lo+28),raw=b.subarray(ds,ds+cs);
+    if(m!==0&&m!==8)throw new Error('el fitxer fa servir una compressió que no sé llegir');
+    out.push({name:td.decode(b.subarray(p+46,p+46+nl)),data:m?await pipeZ(raw,DecompressionStream):raw});p+=46+nl+u16(b,p+30)+u16(b,p+32)}
+  return out}
+const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
+const crc32=b=>{let c=-1;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
+async function zip(files){const te=new TextEncoder(),loc=[],cen=[];let off=0;
+  for(const f of files){const nm=te.encode(f.name),z=await pipeZ(f.data,CompressionStream),c=crc32(f.data),h=new DataView(new ArrayBuffer(30)),k=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(8,8,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,z.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+    k.setUint32(0,0x02014b50,true);k.setUint16(4,20,true);k.setUint16(6,20,true);k.setUint16(8,0x800,true);k.setUint16(10,8,true);k.setUint16(14,0x21,true);k.setUint32(16,c,true);k.setUint32(20,z.length,true);k.setUint32(24,f.data.length,true);k.setUint16(28,nm.length,true);k.setUint32(42,off,true);
+    loc.push(h,nm,z);cen.push(k,nm);off+=30+nm.length+z.length}
+  const cl=cen.reduce((a,x)=>a+x.byteLength,0),end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cl,true);end.setUint32(16,off,true);
+  return new Blob([...loc,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const colN=s=>[...s].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0),colS=n=>{let s='';for(;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
+/* a quina columna va cada cosa, pel text de la capçalera (sense accents ni espais); en castellà, català i anglès */
+const TPLCOL=[[/^(desayuno|esmorzar|breakfast)/,'esm'],[/^(comida|almuerzo|dinar|lunch)$/,'din'],[/^(cena|sopar|dinner)/,'sop'],[/^(manutencion|apats?|comidas|dietas?)$/,'apat'],
+  [/gasolin|combustib|carburant|gasoil|fuel/,'Combustible'],[/taxi/,'Taxi / VTC'],[/parking|aparc/,'Aparcament'],[/peaje|peatge|autopista/,'Peatge'],[/hotel|alojam|allotjam/,'Hotel'],[/^(otros|altres|varios|others?)/,'altres']];
+/* Llegeix la plantilla: quin full és, on és la fila de capçaleres, quines files són per omplir i on van el nom, el motiu, la data i la divisa */
+function tplScan(files){const td=new TextDecoder(),txt=n=>{const f=files.find(x=>x.name===n);return f?td.decode(f.data):''},wb=txt('xl/workbook.xml'),rid1=/<sheet\b[^>]*?r:id="([^"]+)"/.exec(wb)?.[1];
+  const tgt=rid1&&new RegExp('<Relationship\\b[^>]*?Id="'+rid1+'"[^>]*?>').exec(txt('xl/_rels/workbook.xml.rels'))?.[0].match(/Target="([^"]+)"/)?.[1];
+  const sheet=tgt?(tgt.startsWith('/')?tgt.slice(1):'xl/'+tgt):'xl/worksheets/sheet1.xml',xml=txt(sheet);if(!xml)return null;
+  const sx=txt('xl/sharedStrings.xml'),ss=sx?[...new DOMParser().parseFromString(sx,'application/xml').getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+  const cell={},rowTxt={},unx=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+  for(const m of xml.matchAll(/<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const[,c,r,at,inn='']=m,v=/<v>([\s\S]*?)<\/v>/.exec(inn)?.[1],ty=/ t="(\w+)"/.exec(at)?.[1];
+    const t=ty==='s'?ss[+v]||'':ty==='inlineStr'?unx([...inn.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')):ty==='str'?unx(v||''):'';
+    cell[c+r]={t:t.trim(),f:inn.includes('<f'),v:v!=null};if(t.trim())(rowTxt[r]??=[]).push(c)}
+  const lab=(c,r)=>sq(cell[c+r]?.t),right=ref=>{const m=/^([A-Z]+)(\d+)$/.exec(ref);return colS(colN(m[1])+1)+m[2]};
+  const colsOf=r=>{const o={};for(const c of rowTxt[r]||[]){const k=TPLCOL.find(([re])=>re.test(lab(c,r)))?.[1];if(k&&!o[k])o[k]=c}return o};
+  let best=null;
+  for(const[ref,x]of Object.entries(cell)){if(!/^(fecha|data|date|dia)$/.test(sq(x.t)))continue;const[,c,rs]=/^([A-Z]+)(\d+)$/.exec(ref),r=+rs,low=colsOf(r+1),up=colsOf(r),two=Object.keys(low).length>0,cols=two?low:up,n=Object.keys(cols).length;
+    if(n&&(!best||n>best.n))best={n,dateCol:c,cols,head:r,first:r+((rowTxt[r+1]||[]).length?2:1)}}
+  if(!best)return null;
+  const rows=[];for(let r=best.first;rows.length<500;r++){const x=cell[best.dateCol+r];if(!x||x.f||x.v||(rowTxt[r]||[]).length)break;rows.push(r)}
+  if(!rows.length)return null;
+  const find=re=>{for(const[ref,x]of Object.entries(cell)){const r=+/\d+$/.exec(ref)[0];if(r<best.head&&re.test(sq(x.t))){const to=right(ref);if(cell[to]&&!cell[to].f)return to}}return''};
+  const names=Object.values(best.cols).map(c=>cell[c+(cell[c+(best.head+1)]?.t?best.head+1:best.head)]?.t).filter(Boolean);
+  return{sheet,xml,rows,dateCol:best.dateCol,cols:best.cols,names,nom:find(/^(nombre|nom|name)/),motiu:find(/^(motivo|motiu|concepto|concepte)/),data:find(/^(fecha|data|date)$/),divisa:find(/^(divisa|moneda|currency)/),
+    divTxt:t=>cell[t]?.t||''}}
+/* la columna d'una despesa: els àpats es reparteixen per l'hora del tiquet (sense hora, dinar); el que no té columna pròpia va a «altres» */
+function tplCol(sc,d){const c=sc.cols;if(d.categoria==='Àpat'){const h=/^(\d{1,2}):/.exec(d.hora||'')?.[1],k=h==null?'din':+h<11?'esm':+h<17?'din':'sop';return c[k]||c.apat||c.din||c.altres||''}
+  return c[d.categoria]||c.altres||''}
+/* escriu un valor en una cel·la que ja existeix, conservant-ne l'estil; les cel·les amb fórmula no es toquen */
+function setCell(xml,ref,val){let hit=false;const out=xml.replace(new RegExp('<c r="'+ref+'"([^>]*?)(/>|>[\\s\\S]*?</c>)'),(m,at,rest)=>{if(rest.includes('<f'))return m;hit=true;at=at.replace(/ t="\w+"/,'');
+    return typeof val==='number'?`<c r="${ref}"${at}><v>${val}</v></c>`:`<c r="${ref}"${at} t="inlineStr"><is><t xml:space="preserve">${esc(val)}</t></is></c>`});
+  return hit?out:xml}
+const xlDate=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5)+25569;
+const tpls=()=>{try{const l=JSON.parse(LS.get('dg_tpl')||'[]');return Array.isArray(l)?l.filter(t=>t?.id&&t.nom):[]}catch(e){return[]}};
+function rTpl(){const l=tpls();
+  $('#tplL').innerHTML=l.map(t=>`<div class="inl" style="align-items:center"><span style="flex:1;min-width:0"><b>${esc(t.nom)}</b><br><span class="mute" style="font-size:13px">${esc(t.info||'')}</span></span><button class="ghost" data-tdel="${esc(t.id)}">Treu</button></div>`).join('');
+  const s=$('#xls');s.hidden=!l.length;s.innerHTML='<option value="">Exporta a Excel…</option>'+l.map(t=>`<option value="${esc(t.id)}">Omple «${esc(t.nom)}»</option>`).join('')}
+$('#tplNom').value=LS.get('dg_nom')||'';$('#tplNom').oninput=e=>LS.set('dg_nom',e.target.value.trim());
+$('#tplF').onchange=async e=>{const f=e.target.files[0],st=t=>$('#tplSt').textContent=t;e.target.value='';if(!f)return;
+  try{st('Llegint la plantilla…');const sc=tplScan(await unzip(await f.arrayBuffer()));
+    if(!sc)throw new Error('no hi he trobat una fila de capçaleres amb la data i els tipus de despesa, amb files buides a sota');
+    const id=(await assets.upload(f)).id,nom=f.name.replace(/\.xlsx$/i,'').slice(0,60);
+    LS.set('dg_tpl',JSON.stringify([...tpls().filter(t=>t.nom!==nom),{id,nom,info:`${sc.rows.length} files, una per dia · columnes: ${sc.names.join(', ')}`}]));
+    for(const t of tpls())if(t.nom===nom&&t.id!==id)assets.delete(t.id);
+    rTpl();st('Plantilla desada. Ja la pots omplir des del Resum.')}
+  catch(err){st('No s\'ha pogut fer servir aquesta plantilla: '+(err?.message||'error inesperat')+'.')}};
+$('#tplL').onclick=e=>{const id=e.target.closest('[data-tdel]')?.dataset.tdel;if(!id)return;LS.set('dg_tpl',JSON.stringify(tpls().filter(t=>t.id!==id)));try{assets.delete(id)}catch(_){}rTpl();$('#tplSt').textContent='Plantilla treta.'};
+$('#xls').onchange=async e=>{const T=tpls().find(t=>t.id===e.target.value),st=t=>$('#xlsSt').textContent=t;e.target.value='';if(!T)return;
+  try{st('Preparant l\'Excel…');const blob=await assets.get(T.id);if(!blob)throw new Error('la plantilla ja no és en aquest aparell; torna-la a pujar a Grups');
+    const files=await unzip(await blob.arrayBuffer()),sc=tplScan(files);if(!sc)throw new Error('no reconec la plantilla');
+    const te=new TextEncoder(),td=new TextDecoder(),isD=d=>/^\d{4}-\d\d-\d\d$/.test(d.data||''),all=period(),byMon={};let lost=0,n=0;
+    for(const d of all){if(!isD(d))continue;const c=tplCol(sc,d);if(!c){lost++;continue}const day=((byMon[d.moneda||'EUR']??={})[d.data]??={});day[c]=r2((day[c]||0)+docTotal(d));n++}
+    if(!n)throw new Error('no hi ha cap despesa amb data per posar-hi');
+    const noDate=all.filter(d=>!isD(d)).length,now=new Date(),today=xlDate(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`),nom=LS.get('dg_nom')||'',per=perLab($('#mRes').value);let made=0,days=0;
+    for(const mon of Object.keys(byMon).sort()){const ds=Object.keys(byMon[mon]).sort();days+=ds.length;
+      for(let i=0;i<ds.length;i+=sc.rows.length){let xml=sc.xml;
+        ds.slice(i,i+sc.rows.length).forEach((dt,k)=>{const r=sc.rows[k];xml=setCell(xml,sc.dateCol+r,xlDate(dt));for(const[c,v]of Object.entries(byMon[mon][dt]))xml=setCell(xml,c+r,v)});
+        if(sc.nom&&nom)xml=setCell(xml,sc.nom,nom);if(sc.motiu)xml=setCell(xml,sc.motiu,gName(cur)+(per?' · '+per:''));if(sc.data)xml=setCell(xml,sc.data,today);
+        if(sc.divisa&&!(mon==='EUR'&&/eur/i.test(sc.divTxt(sc.divisa))))xml=setCell(xml,sc.divisa,mon);
+        /* els totals són fórmules: es demana a l'Excel que les torni a calcular en obrir */
+        const out=files.map(f=>f.name===sc.sheet?{name:f.name,data:te.encode(xml)}:f.name==='xl/workbook.xml'?{name:f.name,data:te.encode((w=>/<calcPr\b/.test(w)?w.replace(/<calcPr\b([^>]*?)\/>/,(m,a)=>`<calcPr${a.replace(/ fullCalcOnLoad="\w+"/,'')} fullCalcOnLoad="1"/>`):w.replace(/(<extLst>|<\/workbook>)/,'<calcPr fullCalcOnLoad="1"/>$1'))(td.decode(f.data)))}:f);
+        if(made)await new Promise(r=>setTimeout(r,500));
+        await dl.save({filename:(gName(cur)||'despeses').replace(/[\\/:*?"<>|]+/g,'-')+' '+T.nom+(per?' '+per:'')+(mon!=='EUR'?' '+mon:'')+(i?' ('+(i/sc.rows.length+1)+')':'')+'.xlsx',data:await zip(out)});made++}}
+    st(`Excel fet: ${n} ${n===1?'despesa':'despeses'} en ${days} ${days===1?'dia':'dies'}`+(made>1?`, en ${made} fitxers (un per moneda, i un de nou cada ${sc.rows.length} dies)`:'')+'.'+(noDate?` Han quedat fora ${noDate} sense data.`:'')+(lost?` Han quedat fora ${lost} que no tenen columna a la plantilla.`:''))}
+  catch(err){st('No s\'ha pogut fer l\'Excel: '+(err?.message||'error inesperat')+'.')}};
+rTpl();
 
 /* ---------- dades en aquest aparell ---------- */
 const bUrl=new Map();

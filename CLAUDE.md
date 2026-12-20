@@ -33,7 +33,7 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   `grups/<id>`) i `blobs` (fotos i PDF). L'objecte `local` hi dona la forma
   `db.doc(camí).set/update/delete` i `db.collection(nom).onSnapshot`.
 - IndexedDB `despeses-cua`: documents que esperen lectura o revisió.
-- `localStorage`: `dg_cur` (grup triat), `dg_gem` (clau de Gemini), `dg_ord` (ordre de la llista de despeses), `dg_cards`
+- `localStorage`: `dg_cur` (grup triat), `dg_gem` (clau de Gemini), `dg_ord` (ordre de la llista de despeses), `dg_tpl` (plantilles d'Excel, `[{id,nom,info}]`; el fitxer és a `blobs`), `dg_nom` (nom per a la plantilla), `dg_cards`
   (targetes conegudes, `[{n:'1234',t:'empresa'|'personal'}]`; `dg_card` és
   l'antiga targeta única d'empresa i encara es llegeix si no hi ha llista).
 - Una despesa: `id, grup, proveidor, nif_proveidor, tipus, numero, albara,
@@ -64,6 +64,18 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   i el total, de la segona. «Separa» ho desfà.
 - Sense clau o sense cobertura el document espera a la cua; «A mà» l'obre per
   escriure'l.
+
+## Plantilles d'Excel
+
+- Secció `plantilles d'Excel` d'`index.html`. Un `.xlsx` és un zip d'XML:
+  `unzip()`/`zip()` el llegeixen i l'escriuen amb `DecompressionStream`, sense
+  llibreries, i `setCell()` canvia cel·les dins del text XML del full. La resta
+  del fitxer no es toca.
+- `tplScan()` troba la fila de capçaleres (una cel·la «FECHA» amb tipus de
+  despesa al costat o a sota, segons `TPLCOL`), les files buides de sota i les
+  caselles de nom, motiu, data i divisa. Només entén plantilles d'una fila per
+  dia; feta i provada amb una sola plantilla, que no és al repositori.
+- Un fitxer per moneda, i un de nou quan s'acaben les files.
 
 ## Provar
 
