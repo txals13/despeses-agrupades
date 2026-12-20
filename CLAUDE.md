@@ -24,8 +24,9 @@ proves del mòdul de Despeses de Field Service Log (`txals13/field-service-log`)
   carrega a la mateixa pàgina perquè no calgui un Worker.
 - `manifest.webmanifest`, `icon-*.png`: instal·lació.
 - `manual.html` i `manual/`: manual per a l'usuari, enllaçat des de Grups. Les
-  captures són del grup inventat «Fira de Lleida» a 375 px; si canvia una
-  pantalla, s'han de tornar a fer i repassar el text.
+  21 captures són a 375 px, de dos grups inventats: «Fira de Lleida» (viatge) i
+  «Bar La Llotja» (negoci, amb albarans i factures). Si canvia una pantalla,
+  s'han de tornar a fer i repassar el text.
 
 ## Dades (tot a l'aparell)
 
@@ -111,8 +112,6 @@ amb una clau real i la instal·lació en un telèfon no s'han provat**.
 ## Pendent
 
 - La lectura amb una clau real i l'ús en un telèfon no s'han comprovat des d'aquí.
-- La secció «Si el grup és un negoci» del manual no té captures, i les de Grups
-  i del Resum són d'abans dels botons «Categories» i «Per a la gestoria».
 - Hi ha una altra versió de l'app com a artifact dins de Claude («Despeses
   agrupades»), amb les dades al núvol de Claude. Va per darrere d'aquesta: no
   té l'agrupació automàtica.
